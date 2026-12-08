@@ -16,9 +16,14 @@ export type CelestialBodyId =
   | 'titan'
   | 'uranus'
   | 'neptune'
-  | 'pluto';
+  | 'pluto'
+  | 'iss'
+  | 'hubble'
+  | 'gps'
+  | 'commsat';
 
 export type ProceduralBodyKind = 'io' | 'europa' | 'ganymede' | 'callisto' | 'titan' | 'pluto';
+export type SpacecraftKind = 'iss' | 'hubble' | 'gps' | 'commsat';
 export type TextureQuality = '4k' | '2k';
 
 export const MILKY_WAY_TEXTURES: Record<TextureQuality, string> = {
@@ -50,6 +55,8 @@ export interface CelestialBodyData {
   id: CelestialBodyId;
   parentId?: 'earth' | 'jupiter' | 'saturn';
   isStar?: boolean;
+  isArtificial?: boolean;
+  hideLabel?: boolean;
   name: LocalizedText;
   type: LocalizedText;
   description: LocalizedText;
@@ -74,6 +81,7 @@ export interface CelestialBodyData {
   texture: string;
   hdTexture?: string;
   proceduralKind?: ProceduralBodyKind;
+  spacecraftKind?: SpacecraftKind;
   nightTexture?: string;
   hdNightTexture?: string;
   cloudsTexture?: string;
@@ -278,6 +286,146 @@ export const SOLAR_SYSTEM_BODIES: CelestialBodyData[] = [
     fallbackColor: '#9ea3aa',
     texture: 'textures/2k_moon.jpg',
     hdTexture: 'textures/hd/4k_moon.jpg',
+  },
+  {
+    id: 'iss',
+    parentId: 'earth',
+    isArtificial: true,
+    hideLabel: true,
+    spacecraftKind: 'iss',
+    name: { ru: 'МКС', en: 'ISS' },
+    type: { ru: 'Орбитальная станция', en: 'Space Station' },
+    description: {
+      ru: 'Международная космическая станция — крупнейший обитаемый искусственный объект на околоземной орбите, работающий как многонациональная научная лаборатория в невесомости с 2000 года.',
+      en: 'The International Space Station is the largest crewed human-made structure in low Earth orbit, operating continuously as a multinational microgravity research laboratory since 2000.',
+    },
+    fact: {
+      ru: 'Экипаж МКС встречает 16 рассветов и 16 закатов каждые земные сутки, облетая Землю примерно за 92 минуты.',
+      en: 'Astronauts aboard the ISS witness 16 sunrises and 16 sunsets every single day, circling Earth roughly once every 92 minutes.',
+    },
+    stats: {
+      diameter: { ru: '109 × 73 м', en: '109 × 73 m' },
+      distance: { ru: '~408 км (НОО)', en: '~408 km (LEO)' },
+      orbitalPeriod: { ru: '92,9 мин', en: '92.9 min' },
+      rotationPeriod: { ru: '27 600 км/ч (7,66 км/с)', en: '27,600 km/h (7.66 km/s)' },
+      temperature: { ru: '~420 тонн', en: '~420 metric tons' },
+      moons: { ru: '1998 г. · Действует', en: '1998 · Active' },
+    },
+    visualRadius: 0.14,
+    orbitRadius: 2.06,
+    orbitSpeed: 9.5,
+    rotationSpeed: 0,
+    axialTiltDeg: 0,
+    orbitInclinationDeg: 51.6,
+    initialAngle: 0.35,
+    accentColor: '#67e8f9',
+    fallbackColor: '#cbd5e1',
+    texture: '',
+  },
+  {
+    id: 'hubble',
+    parentId: 'earth',
+    isArtificial: true,
+    hideLabel: true,
+    spacecraftKind: 'hubble',
+    name: { ru: 'Телескоп «Хаббл»', en: 'Hubble Telescope' },
+    type: { ru: 'Космический телескоп', en: 'Space Observatory' },
+    description: {
+      ru: 'Легендарная орбитальная обсерватория с 2,4-метровым зеркалом. Свободная от искажений земной атмосферы, она заглянула в раннюю Вселенную и подтвердила существование сверхмассивных чёрных дыр.',
+      en: 'An iconic orbiting observatory equipped with a 2.4-meter mirror above Earth’s blurring atmosphere, capturing deep-field galaxies and confirming supermassive black holes.',
+    },
+    fact: {
+      ru: 'Хаббл наводится на далёкие галактики с точностью 0,007 угловой секунды — это как удерживать луч лазера на монете на расстоянии 320 км.',
+      en: 'Hubble locks onto distant targets within 0.007 arcseconds — equivalent to keeping a laser beam steady on a coin 320 km away.',
+    },
+    stats: {
+      diameter: { ru: '13,2 × 4,2 м', en: '13.2 × 4.2 m' },
+      distance: { ru: '~540 км (НОО)', en: '~540 km (LEO)' },
+      orbitalPeriod: { ru: '95,4 мин', en: '95.4 min' },
+      rotationPeriod: { ru: '27 300 км/ч (7,59 км/с)', en: '27,300 km/h (7.59 km/s)' },
+      temperature: { ru: '11,1 тонны', en: '11.1 metric tons' },
+      moons: { ru: '1990 г. · Действует', en: '1990 · Active' },
+    },
+    visualRadius: 0.1,
+    orbitRadius: 2.34,
+    orbitSpeed: 8.0,
+    rotationSpeed: 0,
+    axialTiltDeg: 0,
+    orbitInclinationDeg: 28.5,
+    initialAngle: 2.05,
+    accentColor: '#93c5fd',
+    fallbackColor: '#94a3b8',
+    texture: '',
+  },
+  {
+    id: 'gps',
+    parentId: 'earth',
+    isArtificial: true,
+    hideLabel: true,
+    spacecraftKind: 'gps',
+    name: { ru: 'Спутник GPS / ГЛОНАСС', en: 'GPS / GLONASS Sat' },
+    type: { ru: 'Навигационный спутник', en: 'Navigation Satellite' },
+    description: {
+      ru: 'Аппарат средневысотной орбитальной группировки (MEO), передающий сверхточные сигналы времени с бортовых атомных часов для определения координат по всему земному шару.',
+      en: 'A medium-Earth-orbit navigation spacecraft broadcasting atomic-clock timing signals used worldwide by smartphones, ships, aviation, and rescue services.',
+    },
+    fact: {
+      ru: 'Навигационным спутникам приходится учитывать поправки теории относительности Эйнштейна (~38 микросекунд в сутки), иначе ошибка координат росла бы на 10 км каждый день.',
+      en: 'Navigation satellites must compensate for both special and general relativity (~38 microseconds per day), or positioning errors would drift by ~10 km daily.',
+    },
+    stats: {
+      diameter: { ru: '~5,3 м (с панелями)', en: '~5.3 m span' },
+      distance: { ru: '~19 100–20 200 км', en: '~19,100–20,200 km' },
+      orbitalPeriod: { ru: '11 ч 15 мин – 12 ч', en: '11h 15m – 12h' },
+      rotationPeriod: { ru: '~14 000 км/ч (3,9 км/с)', en: '~14,000 km/h (3.9 km/s)' },
+      temperature: { ru: '~1,5–2,0 тонны', en: '~1.5–2.0 tons' },
+      moons: { ru: 'MEO · Группировки 24+', en: 'MEO · 24+ Fleet' },
+    },
+    visualRadius: 0.09,
+    orbitRadius: 2.64,
+    orbitSpeed: 6.8,
+    rotationSpeed: 0,
+    axialTiltDeg: 0,
+    orbitInclinationDeg: 55.0,
+    initialAngle: 3.75,
+    accentColor: '#fbbf24',
+    fallbackColor: '#d4a13a',
+    texture: '',
+  },
+  {
+    id: 'commsat',
+    parentId: 'earth',
+    isArtificial: true,
+    hideLabel: true,
+    spacecraftKind: 'commsat',
+    name: { ru: 'Спутник связи (ГСО)', en: 'Comms Satellite (GEO)' },
+    type: { ru: 'Геостационарный спутник', en: 'Geostationary Comms Sat' },
+    description: {
+      ru: 'Высокоорбитальный телекоммуникационный и метеорологический аппарат на экваториальной геостационарной орбите. Он «висит» над одной точкой Земли, обеспечивая ТВ, интернет и мониторинг ураганов.',
+      en: 'A high-altitude equatorial telecommunications and weather relay orbiting at Earth’s exact rotation rate, hovering fixed above one longitude to provide continuous links and storm tracking.',
+    },
+    fact: {
+      ru: 'Всего трёх геостационарных спутников, расставленных через 120° над экватором, достаточно для покрытия почти всей поверхности Земли за исключением приполярных широт.',
+      en: 'Just three geostationary satellites spaced 120° apart around the equator can cover nearly the entire populated Earth continuously.',
+    },
+    stats: {
+      diameter: { ru: '~25–35 м (размах)', en: '~25–35 m span' },
+      distance: { ru: '35 786 км (ГСО)', en: '35,786 km (GEO)' },
+      orbitalPeriod: { ru: '23 ч 56 мин', en: '23h 56m' },
+      rotationPeriod: { ru: '11 070 км/ч (3,07 км/с)', en: '11,070 km/h (3.07 km/s)' },
+      temperature: { ru: '~3–6 тонн', en: '~3–6 metric tons' },
+      moons: { ru: 'Экваториальная ГСО', en: 'Equatorial GEO' },
+    },
+    visualRadius: 0.1,
+    orbitRadius: 2.94,
+    orbitSpeed: 6.0,
+    rotationSpeed: 0,
+    axialTiltDeg: 0,
+    orbitInclinationDeg: 1.5,
+    initialAngle: 5.2,
+    accentColor: '#a78bfa',
+    fallbackColor: '#c4b5fd',
+    texture: '',
   },
   {
     id: 'mars',

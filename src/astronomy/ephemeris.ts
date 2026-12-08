@@ -32,6 +32,10 @@ const J2000_ELEMENTS: Partial<Record<CelestialBodyId, OrbitalElement>> = {
   ganymede: { l0: 312.0, n: 50.3176 },
   callisto: { l0: 24.0, n: 21.5711 },
   titan: { l0: 163.0, n: 22.577 },
+  iss: { l0: 25.0, n: 5580.0 },
+  hubble: { l0: 120.0, n: 5430.0 },
+  gps: { l0: 215.0, n: 720.0 },
+  commsat: { l0: 305.0, n: 360.985 },
 };
 
 export function toJulianDate(date: Date): number {

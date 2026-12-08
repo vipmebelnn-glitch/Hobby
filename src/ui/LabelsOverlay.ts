@@ -26,6 +26,7 @@ export class LabelsOverlay {
     this.container = container;
 
     for (const body of SOLAR_SYSTEM_BODIES) {
+      if (body.hideLabel) continue;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'planet-label';

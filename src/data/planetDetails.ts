@@ -526,6 +526,134 @@ export const PLANET_DETAILS: Record<CelestialBodyId, CelestialBodyDetails> = {
       },
     ],
   },
+  iss: {
+    overview: {
+      ru: 'Международная космическая станция (МКС) — совместный проект космических агентств, собираемый на орбите с 1998 года. Герметичный объём станции превышает 900 м³, что сопоставимо с салоном большого авиалайнера, а с 2 ноября 2000 года на борту постоянно живут и работают люди.',
+      en: 'Assembled in orbit module by module since 1998 by an international partnership of space agencies, the ISS offers more than 900 m³ of pressurized volume and has maintained an unbroken human presence in space since November 2000.',
+    },
+    atmosphere: {
+      ru: 'Станция летит по орбите с наклонением 51,6° на средней высоте ~408 км. Даже на этой высоте остаточная атмосфера Земли постепенно тормозит её, поэтому двигатели служебного модуля «Звезда» или грузовых кораблей периодически поднимают орбиту. Питание обеспечивают 8 гигантских солнечных крыльев.',
+      en: 'Orbiting at a 51.6° inclination roughly 408 km up, the ISS experiences faint aerodynamic drag that requires periodic reboost burns. Eight massive double-sided solar array wings generate over 100 kilowatts of electrical power for life support and science.',
+    },
+    structure: {
+      ru: 'Главная ферма длиной 109 м несёт солнечные батареи, радиаторы охлаждения и манипулятор Canadarm2. Центральная ось объединяет модули «Заря», «Звезда», «Наука», Unity, Destiny, Harmony, европейский Columbus, японский Kibō и панорамный купол Cupola с 7 иллюминаторами.',
+      en: 'Its 109-meter Integrated Truss supports solar arrays, thermal radiators, and the Canadarm2 robotic arm. Pressurized living and research labs link Zarya, Zvezda, Nauka, Unity, Destiny, Harmony, Columbus, Kibō, and the seven-window Cupola.',
+    },
+    exploration: {
+      ru: 'На МКС проведено более 3 500 научных экспериментов по биологии, медицине, физике горения, выращиванию кристаллов и наблюдению Земли; здесь же отрабатываются системы замкнутой регенерации воды и воздуха для будущих полётов на Луну и Марс.',
+      en: 'More than 270 astronauts from over 20 countries have visited the station, conducting over 3,500 microgravity experiments and validating closed-loop water and oxygen recycling essential for deep-space missions.',
+    },
+    facts: [
+      {
+        ru: 'Система регенерации на борту перерабатывает более 95% влаги — включая конденсат дыхания и переработанную воду — обратно в чистую питьевую воду.',
+        en: 'Environmental life-support systems reclaim over 95% of onboard water — including crew breath humidity — back into drinking water.',
+      },
+      {
+        ru: 'Экипаж обязан тренироваться на беговой дорожке, велоэргометре и силовом тренажёре по 2 часа каждый день, чтобы избежать потери костной и мышечной массы.',
+        en: 'Crew members exercise for two hours daily on specialized treadmills and resistance machines to counter bone and muscle loss in microgravity.',
+      },
+      {
+        ru: 'На закате или рассвете МКС видна с Земли невооружённым глазом как яркая стремительная звезда (по яркости иногда уступающая только Венере и Луне).',
+        en: 'Around dawn or dusk, sunlight glinting off the station’s vast solar wings makes the ISS one of the brightest fast-moving objects visible to the naked eye.',
+      },
+    ],
+  },
+  hubble: {
+    overview: {
+      ru: 'Космический телескоп имени Эдвина Хаббла был выведен на орбиту шаттлом Discovery в апреле 1990 года и изменил современную астрономию. За три десятилетия он выполнил свыше 1,6 миллиона наблюдений и помог точно измерить возраст Вселенной (~13,8 млрд лет).',
+      en: 'Deployed by Space Shuttle Discovery in April 1990, the Hubble Space Telescope revolutionized astrophysics, logging over 1.6 million observations and helping pinpoint the universe’s ~13.8-billion-year age.',
+    },
+    atmosphere: {
+      ru: 'Хаббл вращается на высоте около 540 км с наклонением 28,5°. Аппарат длиной с автобус (13,2 м) питается от двух разворотных солнечных панелей и ориентируется в пространстве с помощью реактивных маховиков и гироскопов — без расхода ракетного топлива при наведении.',
+      en: 'Circling Earth at ~540 km altitude (28.5° inclination), the bus-sized 13.2 m observatory draws power from two solar wings and slews silently onto celestial targets using electric reaction wheels and precision gyroscopes.',
+    },
+    structure: {
+      ru: 'Сердце телескопа — главное гиперболическое зеркало диаметром 2,4 м (сверхгладкое, покрытое алюминием и фторидом магния), направляющее свет на широкоугольные камеры WFC3, спектрограф COS и инфракрасные датчики в кормовом отсеке. Откидная крышка защищает оптику от прямых лучей Солнца.',
+      en: 'Its 2.4-meter optical mirror feeds ultraviolet, visible, and near-infrared cameras and spectrographs housed inside the aft shroud, shielded from stray sunlight by an internal baffle and hinged aperture door.',
+    },
+    exploration: {
+      ru: 'К Хабблу выполнили пять беспрецедентных сервисных экспедиций на шаттлах (1993–2009), установив корректирующую оптику, новые камеры, гироскопы и солнечные батареи — благодаря чему обсерватория работает уже более 35 лет вместо расчётных 15.',
+      en: 'Five Space Shuttle servicing missions between 1993 and 2009 repaired its initial mirror flaw and repeatedly upgraded cameras, computers, and gyroscopes — extending its lifetime far beyond the planned 15 years.',
+    },
+    facts: [
+      {
+        ru: 'Знаменитый снимок Hubble Ultra Deep Field запечатлел около 10 000 галактик на крошечном участке неба размером с десятую долю диска полной Луны.',
+        en: 'The Hubble Ultra Deep Field captured roughly 10,000 galaxies inside a tiny patch of sky just one-tenth the width of the full Moon.',
+      },
+      {
+        ru: 'Данные Хаббла сыграли ключевую роль в открытии ускоряющегося расширения Вселенной и тёмной энергии.',
+        en: 'Hubble observations of distant Type Ia supernovae helped confirm that cosmic expansion is accelerating under dark energy.',
+      },
+      {
+        ru: 'Именно Хаббл провёл первые спектральные анализы атмосфер далёких экзопланет, обнаружив там натрий, водяной пар и метановые облака.',
+        en: 'Hubble pioneered exoplanet spectroscopy, detecting water vapor, sodium, and atmospheric haze on worlds orbiting other stars.',
+      },
+    ],
+  },
+  gps: {
+    overview: {
+      ru: 'Глобальные навигационные спутниковые системы (GPS, ГЛОНАСС, Galileo и BeiDou) образуют невидимую сеть над Землёй. Для определения точных координат, высоты и скорости приёмнику достаточно поймать сигналы от четырёх спутников одновременно и измерить время прохождения радиоволн.',
+      en: 'Global Navigation Satellite Systems (GPS, GLONASS, Galileo, and BeiDou) form an invisible orbital timing grid. Measuring radio travel times from at least four satellites simultaneously yields exact 3D position and velocity anywhere on Earth.',
+    },
+    atmosphere: {
+      ru: 'Аппараты работают в области средних околоземных орбит (MEO) на высоте 19 100–20 200 км с наклонением 55–64,8°, где уже нет торможения о верхние слои атмосферы. Двусторонние крылья солнечных батарей непрерывно отслеживают Солнце.',
+      en: 'Operating high in Medium Earth Orbit (19,100–20,200 km) at 55°–64.8° inclinations, navigation satellites sit well above atmospheric drag while rotating their solar wings to track the Sun continuously.',
+    },
+    structure: {
+      ru: 'Корпус покрыт золотистой многослойной экранно-вакуумной теплоизоляцией (ЭВТИ). Внутри скрыты рубидиевые и цезиевые атомные часы с точностью до миллиардных долей секунды, а на обращённой к Земле стороне установлена фазированная решётка спиральных L-диапазонных антенн.',
+      en: 'Wrapped in gold multi-layer thermal insulation, the spacecraft bus houses ultra-stable rubidium and cesium atomic clocks alongside a nadir-pointing phased array of L-band helical antennas aimed straight at Earth.',
+    },
+    exploration: {
+      ru: 'Современные поколения (GPS III, «ГЛОНАСС-К2», Galileo) обеспечивают не только гражданскую и авиационную навигацию с точностью до десятков сантиметров, но и ретрансляцию аварийных сигналов бедствия Cospas-Sarsat и синхронизацию энергосетей и банков.',
+      en: 'Modern GPS III, GLONASS-K2, and Galileo satellites deliver centimeter-scale timing accuracy, relay Cospas–Sarsat search-and-rescue distress beacons, and synchronize global telecom networks and power grids.',
+    },
+    facts: [
+      {
+        ru: 'Без релятивистских поправок Эйнштейна бортовые часы уходили бы вперёд относительно наземных на ~38 микросекунд ежедневно — в космосе время идёт немного быстрее из-за меньшей гравитации.',
+        en: 'Due to weaker gravity high above Earth, satellite atomic clocks tick faster than ground clocks by ~38 microseconds daily after velocity effects are included.',
+      },
+      {
+        ru: 'Радиосигнал от навигационного спутника до смартфона приходит с мощностью порядка 10⁻¹⁶ ватта — слабее света 25-ваттной лампочки с расстояния 20 000 км.',
+        en: 'By the time a navigation signal reaches your phone, its received power is roughly 10⁻¹⁶ watts — weaker than a 25-watt lightbulb viewed from 20,000 km away.',
+      },
+      {
+        ru: 'Благодаря глобальной синхронизации времени навигационные созвездия работают как главные эталонные часы всей мировой инфраструктуры интернета и бирж.',
+        en: 'Beyond maps, GNSS atomic clocks serve as the master timing reference keeping financial markets, cellular towers, and power grids synchronized.',
+      },
+    ],
+  },
+  commsat: {
+    overview: {
+      ru: 'Геостационарные спутники связи, телевещания и глобального мониторинга погоды движутся точно в плоскости экватора со скоростью вращения самой Земли. Для наземных параболических антенн такой аппарат всегда остаётся неподвижным в одной точке неба.',
+      en: 'Geostationary telecommunications and weather satellites orbit directly above the equator at the exact angular velocity of Earth’s spin, remaining fixed in the sky so ground dish antennas never need to track across the horizon.',
+    },
+    atmosphere: {
+      ru: 'Классическая геостационарная орбита (ГСО, орбита Кларка) лежит на высоте ровно 35 786 км над экватором. Изображения облачности и циклонов с такого удаления охватывают целое полушарие Земли в реальном времени.',
+      en: 'Located cleanly at 35,786 km altitude — the famous Clarke Belt — a geostationary orbit stays far clear of Earth’s atmosphere and keeps an entire hemisphere continuously in view for weather and broadcast coverage.',
+    },
+    structure: {
+      ru: 'Основу составляет призматический корпус с золотистой теплоизоляцией, два массивных параболических рефлектора диаметром 2–4 м для узконаправленных лучей (Ka/Ku/C-диапазон), электроракетные двигатели удержания точки стояния и развёртываемые крылья солнечных батарей длиной свыше 30 м.',
+      en: 'A thermal-blanketed bus carries two large deployable parabolic dish reflectors generating high-throughput Ku/Ka/C-band beams, electric ion thrusters for station-keeping, and wide solar wings spanning over 30 meters.',
+    },
+    exploration: {
+      ru: 'Идею геостационарной орбиты для всемирной связи ещё в 1945 году научно обосновал писатель и инженер Артур Кларк. Сегодня на ГСО работают сотни аппаратов — от спутникового интернета и морской связи до метеосерии GOES, Meteosat и «Электро-Л».',
+      en: 'Proposed by Arthur C. Clarke in 1945, the geostationary ring now hosts hundreds of relays powering broadband connectivity, maritime communications, and continuous weather tracking via GOES, Meteosat, and Elektro-L.',
+    },
+    facts: [
+      {
+        ru: 'Даже со скоростью света (300 000 км/с) радиосигналу нужно ~0,24 секунды, чтобы подняться на 35 786 км и вернуться на Землю — отсюда характерная задержка при спутниковой связи через ГСО.',
+        en: 'Even traveling at the speed of light, a radio round-trip to 35,786 km and back introduces a ~240 millisecond latency.',
+      },
+      {
+        ru: 'По окончании срока службы геостационарные спутники не сжигают в атмосфере, а переводят примерно на 300 км выше — на «орбиту захоронения», освобождая ценные позиции над экватором.',
+        en: 'At retirement, GEO satellites use their final fuel reserves to boost ~300 km higher into a graveyard orbit rather than deorbiting through the atmosphere.',
+      },
+      {
+        ru: 'На представленной 3D-сцене орбита спутников вокруг Земли показана в наглядном увеличенном масштабе — в реальности ГСО находится в 9 раз ближе к Земле, чем Луна (35 786 против 384 400 км).',
+        en: 'For visual clarity in this 3D model, Earth-orbit radii are compressed — in reality GEO sits nearly 11 times closer to Earth than the Moon (35,786 vs. 384,400 km).',
+      },
+    ],
+  },
 };
 
 export function getBodyDetails(id: CelestialBodyId): CelestialBodyDetails {

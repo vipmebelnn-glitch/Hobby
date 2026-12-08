@@ -279,6 +279,7 @@ export class VrController {
     this.labelsGroup.visible = false;
     scene.add(this.labelsGroup);
     for (const body of SOLAR_SYSTEM_BODIES) {
+      if (body.hideLabel) continue;
       const canvas = document.createElement('canvas');
       canvas.width = 256;
       canvas.height = 64;
@@ -683,9 +684,18 @@ export class VrController {
 
       const sections = [
         { title: t('detailOverviewTitle', locale), text: pickText(details.overview, locale) },
-        { title: t('detailAtmosphereTitle', locale), text: pickText(details.atmosphere, locale) },
-        { title: t('detailStructureTitle', locale), text: pickText(details.structure, locale) },
-        { title: t('detailExplorationTitle', locale), text: pickText(details.exploration, locale) },
+        {
+          title: t(body.isArtificial ? 'detailCraftDesignTitle' : 'detailAtmosphereTitle', locale),
+          text: pickText(details.atmosphere, locale),
+        },
+        {
+          title: t(body.isArtificial ? 'detailCraftInstrumentsTitle' : 'detailStructureTitle', locale),
+          text: pickText(details.structure, locale),
+        },
+        {
+          title: t(body.isArtificial ? 'detailCraftHistoryTitle' : 'detailExplorationTitle', locale),
+          text: pickText(details.exploration, locale),
+        },
       ];
 
       let cursorY = 142;
@@ -795,13 +805,14 @@ export class VrController {
       });
 
       // 6 Stats Grid (3 cols x 2 rows)
+      const isCraft = Boolean(body.isArtificial);
       const stats = [
-        { label: t('statDiameter', locale), value: pickText(body.stats.diameter, locale) },
-        { label: t('statDistance', locale), value: pickText(body.stats.distance, locale) },
-        { label: t('statOrbitalPeriod', locale), value: pickText(body.stats.orbitalPeriod, locale) },
-        { label: t('statRotationPeriod', locale), value: pickText(body.stats.rotationPeriod, locale) },
-        { label: t('statTemperature', locale), value: pickText(body.stats.temperature, locale) },
-        { label: t('statMoons', locale), value: pickText(body.stats.moons, locale) },
+        { label: t(isCraft ? 'statSpacecraftSize' : 'statDiameter', locale), value: pickText(body.stats.diameter, locale) },
+        { label: t(isCraft ? 'statSpacecraftAltitude' : 'statDistance', locale), value: pickText(body.stats.distance, locale) },
+        { label: t(isCraft ? 'statSpacecraftPeriod' : 'statOrbitalPeriod', locale), value: pickText(body.stats.orbitalPeriod, locale) },
+        { label: t(isCraft ? 'statSpacecraftSpeed' : 'statRotationPeriod', locale), value: pickText(body.stats.rotationPeriod, locale) },
+        { label: t(isCraft ? 'statSpacecraftMass' : 'statTemperature', locale), value: pickText(body.stats.temperature, locale) },
+        { label: t(isCraft ? 'statSpacecraftLaunch' : 'statMoons', locale), value: pickText(body.stats.moons, locale) },
       ];
 
       const colW = 296;
@@ -967,8 +978,10 @@ export class VrController {
     target.getWorldPosition(this.currentFocusPos);
     this.prevFocusPos.copy(this.currentFocusPos);
 
-    const { visualRadius, id: bodyId } = target.data;
-    const dist = Math.max(visualRadius * (bodyId === 'saturn' ? 5.8 : 3.9), 3.0);
+    const { visualRadius, id: bodyId, isArtificial } = target.data;
+    const dist = isArtificial
+      ? Math.max(visualRadius * 5.2, 0.85)
+      : Math.max(visualRadius * (bodyId === 'saturn' ? 5.8 : 3.9), 3.0);
 
     let desiredEyeOffset: THREE.Vector3;
     if (this.currentFocusPos.lengthSq() > 0.01) {

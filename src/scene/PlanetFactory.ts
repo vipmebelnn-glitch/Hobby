@@ -8,6 +8,7 @@ import {
   type TextureQuality,
 } from '../data/solarSystemData';
 import { createProceduralBodyTexture } from './ProceduralTextures';
+import { createSpacecraftModel } from './SpacecraftFactory';
 import type { TextureLoaderSafe } from './TextureLoaderSafe';
 
 export interface PlanetInstance {
@@ -18,7 +19,7 @@ export interface PlanetInstance {
   positionGroup: THREE.Group;
   /** Tilted by axialTiltDeg (holds surface, clouds, rings) */
   axialGroup: THREE.Group;
-  mesh: THREE.Mesh;
+  mesh: THREE.Object3D;
   cloudsMesh?: THREE.Mesh;
   atmosphereMesh?: THREE.Mesh;
   ringMesh?: THREE.Mesh;
@@ -265,63 +266,74 @@ export function createPlanetInstance(
   axialGroup.rotation.z = THREE.MathUtils.degToRad(data.axialTiltDeg);
   positionGroup.add(axialGroup);
 
-  const segments = data.visualRadius >= 2.0 ? 64 : 48;
-  const sphereGeo = new THREE.SphereGeometry(data.visualRadius, segments, segments);
-  const mainTex = data.proceduralKind
-    ? createProceduralBodyTexture(data.proceduralKind)
-    : loader.load(resolveTexturePath(data.texture, data.hdTexture, quality), {
-        srgb: true,
-        fallbackColor: data.fallbackColor,
-        accentColor: data.accentColor,
-      });
-
-  let meshMat: THREE.Material;
-  if (data.id === 'earth' && data.nightTexture) {
-    const nightTex = loader.load(
-      resolveTexturePath(data.nightTexture, data.hdNightTexture, quality),
-      {
-        srgb: true,
-        fallbackColor: '#091022',
-        accentColor: '#ffcc66',
-      },
-    );
-    const normalTex = data.normalTexture
-      ? loader.load(data.normalTexture, {
-          srgb: false,
-          fallbackColor: '#8080ff',
-          accentColor: '#8080ff',
-        })
-      : loader.createFallbackTexture('#8080ff', '#8080ff', false);
-    const specularTex = data.specularTexture
-      ? loader.load(data.specularTexture, {
-          srgb: false,
-          fallbackColor: '#444444',
-          accentColor: '#888888',
-        })
-      : loader.createFallbackTexture('#555555', '#555555', false);
-
-    meshMat = new THREE.ShaderMaterial({
-      vertexShader: EARTH_VERTEX_SHADER,
-      fragmentShader: EARTH_FRAGMENT_SHADER,
-      uniforms: {
-        uDayMap: { value: mainTex },
-        uNightMap: { value: nightTex },
-        uNormalMap: { value: normalTex },
-        uSpecularMap: { value: specularTex },
-        uSunPos: { value: new THREE.Vector3(0, 0, 0) },
-      },
+  let mesh: THREE.Object3D;
+  if (data.spacecraftKind) {
+    const spacecraft = createSpacecraftModel(data.spacecraftKind, data.visualRadius);
+    spacecraft.userData.bodyId = data.id;
+    spacecraft.traverse((child) => {
+      child.userData.bodyId = data.id;
     });
+    mesh = spacecraft;
+    axialGroup.add(mesh);
   } else {
-    meshMat = new THREE.MeshStandardMaterial({
-      map: mainTex,
-      roughness: data.id === 'mercury' || data.id === 'moon' || data.id === 'mars' ? 0.92 : 0.78,
-      metalness: 0.04,
-    });
-  }
+    const segments = data.visualRadius >= 2.0 ? 64 : 48;
+    const sphereGeo = new THREE.SphereGeometry(data.visualRadius, segments, segments);
+    const mainTex = data.proceduralKind
+      ? createProceduralBodyTexture(data.proceduralKind)
+      : loader.load(resolveTexturePath(data.texture, data.hdTexture, quality), {
+          srgb: true,
+          fallbackColor: data.fallbackColor,
+          accentColor: data.accentColor,
+        });
 
-  const mesh = new THREE.Mesh(sphereGeo, meshMat);
-  mesh.userData.bodyId = data.id;
-  axialGroup.add(mesh);
+    let meshMat: THREE.Material;
+    if (data.id === 'earth' && data.nightTexture) {
+      const nightTex = loader.load(
+        resolveTexturePath(data.nightTexture, data.hdNightTexture, quality),
+        {
+          srgb: true,
+          fallbackColor: '#091022',
+          accentColor: '#ffcc66',
+        },
+      );
+      const normalTex = data.normalTexture
+        ? loader.load(data.normalTexture, {
+            srgb: false,
+            fallbackColor: '#8080ff',
+            accentColor: '#8080ff',
+          })
+        : loader.createFallbackTexture('#8080ff', '#8080ff', false);
+      const specularTex = data.specularTexture
+        ? loader.load(data.specularTexture, {
+            srgb: false,
+            fallbackColor: '#444444',
+            accentColor: '#888888',
+          })
+        : loader.createFallbackTexture('#555555', '#555555', false);
+
+      meshMat = new THREE.ShaderMaterial({
+        vertexShader: EARTH_VERTEX_SHADER,
+        fragmentShader: EARTH_FRAGMENT_SHADER,
+        uniforms: {
+          uDayMap: { value: mainTex },
+          uNightMap: { value: nightTex },
+          uNormalMap: { value: normalTex },
+          uSpecularMap: { value: specularTex },
+          uSunPos: { value: new THREE.Vector3(0, 0, 0) },
+        },
+      });
+    } else {
+      meshMat = new THREE.MeshStandardMaterial({
+        map: mainTex,
+        roughness: data.id === 'mercury' || data.id === 'moon' || data.id === 'mars' ? 0.92 : 0.78,
+        metalness: 0.04,
+      });
+    }
+
+    mesh = new THREE.Mesh(sphereGeo, meshMat);
+    mesh.userData.bodyId = data.id;
+    axialGroup.add(mesh);
+  }
 
   // Clouds layer (Earth)
   let cloudsMesh: THREE.Mesh | undefined;
@@ -394,7 +406,9 @@ export function createPlanetInstance(
     const created = createOrbitLine(data.orbitRadius, data.accentColor);
     orbitLine = created.line;
     orbitMaterial = created.material;
-    if (data.parentId) {
+    if (data.isArtificial) {
+      orbitMaterial.opacity = 0.11;
+    } else if (data.parentId) {
       orbitMaterial.opacity = 0.16;
     }
     orbitInclinationGroup.add(orbitLine);
@@ -402,11 +416,12 @@ export function createPlanetInstance(
 
   // Generous invisible touch/click target for smaller bodies without overlapping siblings
   let hitRadius = Math.max(data.visualRadius * 1.45, 2.2);
-  if (data.id === 'moon') hitRadius = 1.0;
+  if (data.isArtificial) hitRadius = Math.max(data.visualRadius * 2.2, 0.24);
+  else if (data.id === 'moon') hitRadius = 0.95;
   else if (data.id === 'io' || data.id === 'europa' || data.id === 'ganymede' || data.id === 'callisto') {
     hitRadius = 0.55;
   } else if (data.id === 'titan') hitRadius = 0.95;
-  else if (data.id === 'earth') hitRadius = 2.3;
+  else if (data.id === 'earth') hitRadius = 1.72;
   else if (data.id === 'pluto') hitRadius = 1.8;
 
   const hitGeo = new THREE.SphereGeometry(hitRadius, 16, 16);
@@ -505,8 +520,15 @@ export function createAsteroidBelt(isMobile: boolean): AsteroidBeltHandle {
 }
 
 export function disposePlanetInstance(instance: PlanetInstance): void {
-  instance.mesh.geometry.dispose();
-  (instance.mesh.material as THREE.Material).dispose();
+  instance.mesh.traverse((child) => {
+    if (child instanceof THREE.Mesh) {
+      child.geometry.dispose();
+      const mats = Array.isArray(child.material) ? child.material : [child.material];
+      for (const mat of mats) {
+        mat.dispose();
+      }
+    }
+  });
   instance.hitMesh.geometry.dispose();
   (instance.hitMesh.material as THREE.Material).dispose();
   if (instance.cloudsMesh) {
@@ -544,7 +566,11 @@ export function setOrbitHighlight(
     instance.orbitMaterial.opacity = 0.48;
   } else {
     instance.orbitMaterial.color.copy(def);
-    instance.orbitMaterial.opacity = instance.data.parentId ? 0.16 : 0.22;
+    instance.orbitMaterial.opacity = instance.data.isArtificial
+      ? 0.11
+      : instance.data.parentId
+        ? 0.16
+        : 0.22;
   }
 }
 
@@ -554,7 +580,8 @@ export function applyPlanetQuality(
   quality: TextureQuality,
 ): void {
   const { data } = instance;
-  if (data.proceduralKind) return;
+  if (data.proceduralKind || data.spacecraftKind) return;
+  if (!(instance.mesh instanceof THREE.Mesh)) return;
 
   const mainTex = loader.load(resolveTexturePath(data.texture, data.hdTexture, quality), {
     srgb: true,

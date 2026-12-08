@@ -118,7 +118,7 @@ export class SolarScene {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#03050c');
 
-    this.camera = new THREE.PerspectiveCamera(48, width / height, 0.1, 2200);
+    this.camera = new THREE.PerspectiveCamera(48, width / height, 0.04, 2200);
     this.vrRig = new THREE.Group();
     this.vrRig.add(this.camera);
     this.scene.add(this.vrRig);
@@ -127,7 +127,7 @@ export class SolarScene {
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.06;
     this.controls.enablePan = false;
-    this.controls.minDistance = 1.1;
+    this.controls.minDistance = 0.32;
     this.controls.maxDistance = 380;
     this.controls.rotateSpeed = isMobile ? 0.72 : 0.85;
     this.controls.zoomSpeed = isMobile ? 0.9 : 1.05;
@@ -547,8 +547,9 @@ export class SolarScene {
       distanceToCamera: sunDist,
     });
 
-    // Planets & Moon
+    // Planets, Moons & Spacecraft
     for (const inst of this.planets.values()) {
+      if (inst.data.hideLabel) continue;
       const labelOffsetY =
         inst.data.id === 'saturn'
           ? inst.data.visualRadius + 1.4

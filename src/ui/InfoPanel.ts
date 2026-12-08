@@ -283,13 +283,14 @@ export class InfoPanel {
     const statsGrid = document.createElement('div');
     statsGrid.className = 'info-stats-grid';
 
+    const isCraft = Boolean(body.isArtificial);
     const statItems: Array<{ label: string; value: string }> = [
-      { label: t('statDiameter', locale), value: pickText(body.stats.diameter, locale) },
-      { label: t('statDistance', locale), value: pickText(body.stats.distance, locale) },
-      { label: t('statOrbitalPeriod', locale), value: pickText(body.stats.orbitalPeriod, locale) },
-      { label: t('statRotationPeriod', locale), value: pickText(body.stats.rotationPeriod, locale) },
-      { label: t('statTemperature', locale), value: pickText(body.stats.temperature, locale) },
-      { label: t('statMoons', locale), value: pickText(body.stats.moons, locale) },
+      { label: t(isCraft ? 'statSpacecraftSize' : 'statDiameter', locale), value: pickText(body.stats.diameter, locale) },
+      { label: t(isCraft ? 'statSpacecraftAltitude' : 'statDistance', locale), value: pickText(body.stats.distance, locale) },
+      { label: t(isCraft ? 'statSpacecraftPeriod' : 'statOrbitalPeriod', locale), value: pickText(body.stats.orbitalPeriod, locale) },
+      { label: t(isCraft ? 'statSpacecraftSpeed' : 'statRotationPeriod', locale), value: pickText(body.stats.rotationPeriod, locale) },
+      { label: t(isCraft ? 'statSpacecraftMass' : 'statTemperature', locale), value: pickText(body.stats.temperature, locale) },
+      { label: t(isCraft ? 'statSpacecraftLaunch' : 'statMoons', locale), value: pickText(body.stats.moons, locale) },
     ];
 
     for (const stat of statItems) {
@@ -307,38 +308,45 @@ export class InfoPanel {
 
     bodyWrap.append(desc, statsGrid);
 
-    const childMoons = getChildrenOfBody(body.id);
-    if (childMoons.length > 0) {
-      const moonsBox = document.createElement('div');
-      moonsBox.className = 'info-moons-box';
+    const childBodies = getChildrenOfBody(body.id);
+    const naturalMoons = childBodies.filter((c) => !c.isArtificial);
+    const spacecraftChildren = childBodies.filter((c) => Boolean(c.isArtificial));
 
-      const moonsTitle = document.createElement('div');
-      moonsTitle.className = 'info-moons-title';
-      moonsTitle.textContent = t('moonsInScene', locale);
+    const appendChildChipsBox = (titleKey: 'moonsInScene' | 'spacecraftInOrbit', items: CelestialBodyData[]) => {
+      if (items.length === 0) return;
+      const box = document.createElement('div');
+      box.className = 'info-moons-box';
 
-      const moonsList = document.createElement('div');
-      moonsList.className = 'info-moons-list';
+      const title = document.createElement('div');
+      title.className = 'info-moons-title';
+      title.textContent = t(titleKey, locale);
 
-      for (const moon of childMoons) {
+      const list = document.createElement('div');
+      list.className = 'info-moons-list';
+
+      for (const child of items) {
         const chip = document.createElement('button');
         chip.type = 'button';
         chip.className = 'info-moon-chip';
-        chip.style.setProperty('--chip-accent', moon.accentColor);
+        chip.style.setProperty('--chip-accent', child.accentColor);
 
         const cDot = document.createElement('span');
         cDot.className = 'planet-chip-dot';
         const cLabel = document.createElement('span');
-        cLabel.textContent = pickText(moon.name, locale);
+        cLabel.textContent = pickText(child.name, locale);
         chip.append(cDot, cLabel);
         chip.addEventListener('click', () => {
-          this.callbacks.onNavigate(moon.id);
+          this.callbacks.onNavigate(child.id);
         });
-        moonsList.appendChild(chip);
+        list.appendChild(chip);
       }
 
-      moonsBox.append(moonsTitle, moonsList);
-      bodyWrap.appendChild(moonsBox);
-    }
+      box.append(title, list);
+      bodyWrap.appendChild(box);
+    };
+
+    appendChildChipsBox('moonsInScene', naturalMoons);
+    appendChildChipsBox('spacecraftInOrbit', spacecraftChildren);
 
     const factBox = document.createElement('div');
     factBox.className = 'info-fact';
@@ -369,9 +377,18 @@ export class InfoPanel {
 
     const detailBlocks: Array<{ title: string; text: string }> = [
       { title: t('detailOverviewTitle', locale), text: pickText(details.overview, locale) },
-      { title: t('detailAtmosphereTitle', locale), text: pickText(details.atmosphere, locale) },
-      { title: t('detailStructureTitle', locale), text: pickText(details.structure, locale) },
-      { title: t('detailExplorationTitle', locale), text: pickText(details.exploration, locale) },
+      {
+        title: t(isCraft ? 'detailCraftDesignTitle' : 'detailAtmosphereTitle', locale),
+        text: pickText(details.atmosphere, locale),
+      },
+      {
+        title: t(isCraft ? 'detailCraftInstrumentsTitle' : 'detailStructureTitle', locale),
+        text: pickText(details.structure, locale),
+      },
+      {
+        title: t(isCraft ? 'detailCraftHistoryTitle' : 'detailExplorationTitle', locale),
+        text: pickText(details.exploration, locale),
+      },
     ];
 
     for (const block of detailBlocks) {

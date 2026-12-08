@@ -23,6 +23,10 @@ describe('Solar System Data, Ephemeris & Localization', () => {
       'venus',
       'earth',
       'moon',
+      'iss',
+      'hubble',
+      'gps',
+      'commsat',
       'mars',
       'jupiter',
       'io',
@@ -184,7 +188,7 @@ describe('Solar System Data, Ephemeris & Localization', () => {
     expect(roundTrip).toBeLessThan(5.3);
   });
 
-  it('provides detailed encyclopedia sections and 3+ facts in RU and EN for all 16 bodies', () => {
+  it('provides detailed encyclopedia sections and 3+ facts in RU and EN for all 20 bodies', () => {
     for (const body of SOLAR_SYSTEM_BODIES) {
       const details = getBodyDetails(body.id);
       expect(details.overview.ru.trim().length).toBeGreaterThan(30);
@@ -200,6 +204,16 @@ describe('Solar System Data, Ephemeris & Localization', () => {
         expect(fact.ru.trim().length).toBeGreaterThan(15);
         expect(fact.en.trim().length).toBeGreaterThan(15);
       }
+    }
+  });
+
+  it('marks artificial Earth satellites with hideLabel and isArtificial flags', () => {
+    const artificial = SOLAR_SYSTEM_BODIES.filter((b) => b.isArtificial);
+    expect(artificial.map((b) => b.id)).toEqual(['iss', 'hubble', 'gps', 'commsat']);
+    for (const craft of artificial) {
+      expect(craft.parentId).toBe('earth');
+      expect(craft.hideLabel).toBe(true);
+      expect(craft.spacecraftKind).toBeTruthy();
     }
   });
 });
