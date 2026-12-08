@@ -12,34 +12,164 @@ export interface InfoPanelCallbacks {
   onNavigate: (id: CelestialBodyId) => void;
 }
 
+type MobileSheetState = 'minimized' | 'compact' | 'expanded';
+
 export class InfoPanel {
   private readonly panelEl: HTMLElement;
   private readonly callbacks: InfoPanelCallbacks;
   private currentBody: CelestialBodyData | null = null;
-  private expandedMobile = false;
+  private sheetState: MobileSheetState = 'compact';
+
+  private touchStartX = 0;
+  private touchStartY = 0;
+  private touchStartTime = 0;
+  private startedInBody = false;
+  private isDragging = false;
+  private currentDragY = 0;
 
   constructor(panelEl: HTMLElement, callbacks: InfoPanelCallbacks) {
     this.panelEl = panelEl;
     this.callbacks = callbacks;
+    this.bindSwipeGestures();
+  }
+
+  private bindSwipeGestures(): void {
+    this.panelEl.addEventListener('touchstart', this.onTouchStart, { passive: true });
+    this.panelEl.addEventListener('touchmove', this.onTouchMove, { passive: false });
+    this.panelEl.addEventListener('touchend', this.onTouchEnd, { passive: true });
+    this.panelEl.addEventListener('touchcancel', this.onTouchCancel, { passive: true });
+  }
+
+  private onTouchStart = (e: TouchEvent): void => {
+    if (window.innerWidth >= 768 || !this.currentBody || e.touches.length !== 1) return;
+
+    const touch = e.touches[0];
+    this.touchStartX = touch.clientX;
+    this.touchStartY = touch.clientY;
+    this.touchStartTime = performance.now();
+    this.isDragging = false;
+    this.currentDragY = 0;
+
+    const target = e.target as HTMLElement | null;
+    this.startedInBody = Boolean(target?.closest('.info-body'));
+  };
+
+  private onTouchMove = (e: TouchEvent): void => {
+    if (window.innerWidth >= 768 || !this.currentBody || e.touches.length !== 1) return;
+
+    const touch = e.touches[0];
+    const dx = touch.clientX - this.touchStartX;
+    const dy = touch.clientY - this.touchStartY;
+
+    if (!this.isDragging) {
+      if (Math.abs(dy) < 8 || Math.abs(dy) <= Math.abs(dx)) {
+        return;
+      }
+
+      // Let native vertical scrolling work inside expanded body unless already at top pulling down
+      if (this.sheetState === 'expanded' && this.startedInBody) {
+        const bodyEl = this.panelEl.querySelector<HTMLElement>('.info-body');
+        if (bodyEl && (bodyEl.scrollTop > 0 || dy < 0)) {
+          return;
+        }
+      }
+
+      this.isDragging = true;
+      this.panelEl.classList.add('is-dragging');
+    }
+
+    e.preventDefault();
+
+    const visualDy =
+      dy > 0
+        ? Math.min(dy * (this.sheetState === 'minimized' ? 0.25 : 0.85), 180)
+        : Math.max(dy * 0.4, -64);
+
+    this.currentDragY = dy;
+    this.panelEl.style.transform = `translateY(${visualDy.toFixed(1)}px)`;
+  };
+
+  private onTouchEnd = (): void => {
+    if (!this.isDragging) return;
+
+    const dy = this.currentDragY;
+    const elapsedMs = Math.max(1, performance.now() - this.touchStartTime);
+    const vy = dy / elapsedMs;
+
+    this.resetDragVisuals();
+
+    if (dy > 38 || (dy > 20 && vy > 0.35)) {
+      if (this.sheetState === 'expanded') {
+        this.setSheetState(dy > 130 || vy > 0.85 ? 'minimized' : 'compact');
+      } else {
+        this.setSheetState('minimized');
+      }
+      return;
+    }
+
+    if (dy < -36 || (dy < -18 && vy < -0.35)) {
+      if (this.sheetState === 'minimized') {
+        this.setSheetState(dy < -110 ? 'expanded' : 'compact');
+      } else if (this.sheetState === 'compact') {
+        this.setSheetState('expanded');
+      }
+    }
+  };
+
+  private onTouchCancel = (): void => {
+    if (this.isDragging) {
+      this.resetDragVisuals();
+    }
+  };
+
+  private resetDragVisuals(): void {
+    this.isDragging = false;
+    this.currentDragY = 0;
+    this.panelEl.classList.remove('is-dragging');
+    this.panelEl.style.transform = '';
+  }
+
+  private setSheetState(next: MobileSheetState): void {
+    this.sheetState = next;
+    this.syncSheetClasses();
+  }
+
+  private syncSheetClasses(): void {
+    this.panelEl.classList.toggle('is-expanded', this.sheetState === 'expanded');
+    this.panelEl.classList.toggle('is-minimized', this.sheetState === 'minimized');
+    const btn = this.panelEl.querySelector<HTMLButtonElement>('.info-expand-btn');
+    if (btn) {
+      btn.textContent =
+        this.sheetState === 'expanded'
+          ? t('detailsCollapse', getLocale())
+          : t('detailsExpand', getLocale());
+    }
   }
 
   show(body: CelestialBodyData): void {
+    const wasOpen = this.panelEl.classList.contains('is-open');
     this.currentBody = body;
+    if (!wasOpen) {
+      this.sheetState = 'compact';
+    }
+    this.resetDragVisuals();
     this.render();
     this.panelEl.classList.add('is-open');
-    this.panelEl.classList.toggle('is-expanded', this.expandedMobile);
+    this.syncSheetClasses();
     this.panelEl.setAttribute('aria-hidden', 'false');
   }
 
   hide(): void {
     this.currentBody = null;
-    this.panelEl.classList.remove('is-open');
+    this.resetDragVisuals();
+    this.panelEl.classList.remove('is-open', 'is-expanded', 'is-minimized');
     this.panelEl.setAttribute('aria-hidden', 'true');
   }
 
   updateLocale(): void {
     if (this.currentBody) {
       this.render();
+      this.syncSheetClasses();
     }
   }
 
@@ -51,10 +181,15 @@ export class InfoPanel {
     this.panelEl.style.setProperty('--panel-accent', body.accentColor);
     this.panelEl.replaceChildren();
 
+    const handle = document.createElement('div');
+    handle.className = 'info-sheet-handle';
     const grabber = document.createElement('div');
     grabber.className = 'info-sheet-grabber';
-    grabber.addEventListener('click', () => {
-      this.toggleExpanded();
+    handle.appendChild(grabber);
+    handle.addEventListener('click', () => {
+      if (this.sheetState === 'expanded') this.setSheetState('compact');
+      else if (this.sheetState === 'compact') this.setSheetState('minimized');
+      else this.setSheetState('compact');
     });
 
     // Header
@@ -63,6 +198,11 @@ export class InfoPanel {
 
     const titleWrap = document.createElement('div');
     titleWrap.className = 'info-title-wrap';
+    titleWrap.addEventListener('click', () => {
+      if (this.sheetState === 'minimized') {
+        this.setSheetState('compact');
+      }
+    });
 
     const badge = document.createElement('div');
     badge.className = 'info-type-badge';
@@ -72,11 +212,18 @@ export class InfoPanel {
     typeText.textContent = pickText(body.type, locale);
     badge.append(dot, typeText);
 
+    const nameRow = document.createElement('div');
+    nameRow.className = 'info-name-row';
+    const inlineDot = document.createElement('span');
+    inlineDot.className = 'info-name-dot';
+    inlineDot.setAttribute('aria-hidden', 'true');
+
     const nameHeading = document.createElement('h2');
     nameHeading.className = 'info-name';
     nameHeading.textContent = pickText(body.name, locale);
+    nameRow.append(inlineDot, nameHeading);
 
-    titleWrap.append(badge, nameHeading);
+    titleWrap.append(badge, nameRow);
 
     const headerActions = document.createElement('div');
     headerActions.className = 'info-header-actions';
@@ -84,9 +231,8 @@ export class InfoPanel {
     const expandBtn = document.createElement('button');
     expandBtn.type = 'button';
     expandBtn.className = 'info-expand-btn';
-    expandBtn.textContent = this.expandedMobile
-      ? t('detailsCollapse', locale)
-      : t('detailsExpand', locale);
+    expandBtn.textContent =
+      this.sheetState === 'expanded' ? t('detailsCollapse', locale) : t('detailsExpand', locale);
     expandBtn.addEventListener('click', () => {
       this.toggleExpanded();
     });
@@ -229,17 +375,10 @@ export class InfoPanel {
 
     footer.append(prevBtn, nextBtn);
 
-    this.panelEl.append(grabber, header, bodyWrap, footer);
+    this.panelEl.append(handle, header, bodyWrap, footer);
   }
 
   private toggleExpanded(): void {
-    this.expandedMobile = !this.expandedMobile;
-    this.panelEl.classList.toggle('is-expanded', this.expandedMobile);
-    const btn = this.panelEl.querySelector<HTMLButtonElement>('.info-expand-btn');
-    if (btn) {
-      btn.textContent = this.expandedMobile
-        ? t('detailsCollapse', getLocale())
-        : t('detailsExpand', getLocale());
-    }
+    this.setSheetState(this.sheetState === 'expanded' ? 'compact' : 'expanded');
   }
 }
