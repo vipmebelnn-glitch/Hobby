@@ -1,6 +1,7 @@
 import './styles/main.css';
 
 import { CosmicAmbient, type CosmicAmbientState } from './audio/CosmicAmbient';
+import { VoiceGuide } from './audio/VoiceGuide';
 import {
   getBodyById,
   type CelestialBodyId,
@@ -10,8 +11,9 @@ import { getLocale, t, type Locale } from './i18n/translations';
 import { SolarScene } from './scene/SolarScene';
 import { checkVrSupported } from './scene/VrController';
 import { HudController } from './ui/HudController';
-import { InfoPanel } from './ui/InfoPanel';
+import { InfoPanel, readVisitorProfile } from './ui/InfoPanel';
 import { LabelsOverlay } from './ui/LabelsOverlay';
+import { QuizController } from './ui/QuizController';
 import { TourController } from './ui/TourController';
 
 const QUALITY_STORAGE_KEY = 'solar-system-tex-quality';
@@ -33,6 +35,9 @@ interface SolarAppDebugApi {
     selectedId: CelestialBodyId | null;
     orbitsVisible: boolean;
     labelsVisible: boolean;
+    constellationsVisible: boolean;
+    comparisonMode: boolean;
+    quizActive: boolean;
     tourActive: boolean;
     inVr: boolean;
     simDateIso: string;
@@ -98,9 +103,32 @@ function bootstrap(): void {
   let audioInteracted = false;
   let cleanupAutoStart: (() => void) | null = null;
 
+  const voice = new VoiceGuide({
+    onSpeakingChange: (speaking) => {
+      ambient.setDucking(speaking);
+      infoPanel.setSpeakingUI(speaking);
+      scene?.syncVrSpeakState(speaking);
+    },
+  });
+
+  const quiz = new QuizController({
+    onStateChange: (snap) => {
+      hud.setQuizUI(snap.active);
+      scene?.syncVrQuizState(snap.questionText, snap.scoreText, snap.feedbackText);
+    },
+    onCorrectAnswer: (targetId) => {
+      tour.stop();
+      scene?.selectBody(targetId);
+    },
+  });
+
   const tour = new TourController({
     onVisitBody: (id) => {
       scene?.selectBody(id, { preserveVrAnchor: true });
+      if (voice.isAutoTourEnabled()) {
+        const body = getBodyById(id);
+        if (body) voice.speakBody(body);
+      }
     },
     onStateChange: (active) => {
       hud.setTourUI(active);
@@ -112,6 +140,12 @@ function bootstrap(): void {
   });
 
   const selectBodyManual = (id: CelestialBodyId | null, preserveVrAnchor = false): void => {
+    if (id && quiz.isActive()) {
+      const verdict = quiz.submitGuess(id);
+      if (verdict === 'wrong' || verdict === 'correct') {
+        return;
+      }
+    }
     tour.stop();
     scene?.selectBody(id, { preserveVrAnchor });
   };
@@ -122,6 +156,10 @@ function bootstrap(): void {
     },
     onNavigate: (id) => {
       selectBodyManual(id);
+    },
+    onToggleSpeak: (body) => voice.toggleSpeakBody(body),
+    onProfileChange: (ageYears, weightKg) => {
+      scene?.syncVrCalculatorProfile(ageYears, weightKg);
     },
   });
 
@@ -154,7 +192,48 @@ function bootstrap(): void {
       return tour.toggle();
     },
     onOverview: () => {
-      selectBodyManual(null);
+      if (scene?.getComparisonMode()) {
+        scene.setComparisonMode(false);
+        hud.setCompareUI(false);
+      } else {
+        selectBodyManual(null);
+      }
+    },
+    onToggleConstellations: () => {
+      const next = !(scene?.getConstellationsVisible() ?? false);
+      scene?.setConstellationsVisible(next);
+      return next;
+    },
+    onToggleCompare: () => {
+      tour.stop();
+      const next = !(scene?.getComparisonMode() ?? false);
+      scene?.setComparisonMode(next);
+      return next;
+    },
+    onToggleQuiz: () => {
+      const next = quiz.toggle();
+      if (next && scene?.getComparisonMode()) {
+        scene.setComparisonMode(false);
+        hud.setCompareUI(false);
+      }
+      return next;
+    },
+    onToggleVoiceTour: () => {
+      return voice.toggleAutoTourEnabled();
+    },
+    onTriggerEclipse: (type) => {
+      tour.stop();
+      if (scene?.getComparisonMode()) {
+        scene.setComparisonMode(false);
+        hud.setCompareUI(false);
+      }
+      paused = true;
+      hud.setPausedUI(true);
+      scene?.syncVrPauseState(true);
+      scene?.triggerEclipse(type);
+      if (scene) {
+        hud.setSimDateUI(scene.getSimulationDate());
+      }
     },
     onToggleSound: async () => {
       audioInteracted = true;
@@ -203,12 +282,19 @@ function bootstrap(): void {
     onLocaleChanged: () => {
       labels.updateLocale();
       infoPanel.updateLocale();
+      quiz.updateLocale();
+      if (voice.isSpeaking()) {
+        voice.stop();
+      }
       activeScene.updateVrLocale();
     },
   });
 
   const activeScene = new SolarScene(canvasContainer, {
     initialQuality,
+    onCanvasPickBody: (id) => {
+      selectBodyManual(id);
+    },
     onVrSelectBody: (id, preserveAnchor) => {
       selectBodyManual(id, preserveAnchor);
     },
@@ -232,10 +318,39 @@ function bootstrap(): void {
       hud.setLabelsUI(next);
       return next;
     },
+    onVrToggleConstellations: () => {
+      const next = !(scene?.getConstellationsVisible() ?? false);
+      scene?.setConstellationsVisible(next);
+      hud.setConstellationsUI(next);
+      return next;
+    },
+    onVrToggleCompare: () => {
+      tour.stop();
+      const next = !(scene?.getComparisonMode() ?? false);
+      scene?.setComparisonMode(next);
+      hud.setCompareUI(next);
+      return next;
+    },
+    onVrToggleQuiz: () => {
+      const next = quiz.toggle();
+      if (next && scene?.getComparisonMode()) {
+        scene.setComparisonMode(false);
+        hud.setCompareUI(false);
+      }
+      return next;
+    },
+    onVrToggleSpeak: () => {
+      const selectedId = scene?.getSelectedId();
+      const body = selectedId ? getBodyById(selectedId) : null;
+      return body ? voice.toggleSpeakBody(body) : false;
+    },
     onVrSessionChange: (inVr) => {
       hud.setVrActive(inVr);
     },
     onSelectBody: (body) => {
+      if (!tour.isActive() && (!body || voice.getSpeakingBodyId() !== body.id)) {
+        voice.stop();
+      }
       if (body) {
         infoPanel.show(body);
         labels.setSelected(body.id);
@@ -266,6 +381,9 @@ function bootstrap(): void {
 
   hud.setSimDateUI(activeScene.getSimulationDate());
   hud.setQualityUI(activeScene.getTextureQuality());
+  hud.setVoiceTourUI(voice.isAutoTourEnabled());
+  const initialProfile = readVisitorProfile();
+  activeScene.syncVrCalculatorProfile(initialProfile.ageYears, initialProfile.weightKg);
   void checkVrSupported().then((supported) => {
     hud.setVrSupported(supported);
   });
@@ -314,6 +432,9 @@ function bootstrap(): void {
       selectedId: activeScene.getSelectedId(),
       orbitsVisible: activeScene.getOrbitsVisible(),
       labelsVisible: labels.isVisible(),
+      constellationsVisible: activeScene.getConstellationsVisible(),
+      comparisonMode: activeScene.getComparisonMode(),
+      quizActive: quiz.isActive(),
       tourActive: tour.isActive(),
       inVr: activeScene.isInVr(),
       simDateIso: activeScene.getSimulationDate().toISOString().slice(0, 10),
@@ -369,6 +490,8 @@ function bootstrap(): void {
   window.addEventListener('beforeunload', () => {
     activeScene.stopLoop();
     cleanupAutoStart?.();
+    voice.stop();
+    quiz.dispose();
     tour.stop();
     hud.dispose();
     ambient.dispose();

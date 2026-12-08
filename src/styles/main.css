@@ -460,6 +460,151 @@ body {
   align-self: flex-start;
 }
 
+/* Planetarium Popover, Quiz Banner & Size Comparison Banner */
+.planetarium-popover {
+  right: max(16px, env(safe-area-inset-right));
+}
+
+.planetarium-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.planetarium-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(145, 178, 255, 0.2);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.planetarium-item:hover {
+  color: var(--text-primary);
+  border-color: rgba(145, 178, 255, 0.45);
+  background: rgba(122, 167, 255, 0.14);
+}
+
+.planetarium-item.is-active {
+  color: #ffffff;
+  border-color: rgba(122, 210, 255, 0.65);
+  background: rgba(45, 86, 165, 0.45);
+}
+
+.planetarium-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(145, 178, 255, 0.28);
+  transition: background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.planetarium-item.is-active .planetarium-dot {
+  background: #8be0ff;
+  box-shadow: 0 0 8px #8be0ff;
+}
+
+.quiz-banner {
+  position: absolute;
+  top: calc(max(14px, env(safe-area-inset-top)) + 56px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(460px, calc(100vw - 24px));
+  padding: 12px 14px;
+  border-radius: 16px;
+  z-index: 22;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.quiz-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.quiz-title {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #9ce6ff;
+}
+
+.quiz-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.quiz-score {
+  font-size: 12px;
+  font-weight: 600;
+  color: #ffd875;
+}
+
+.quiz-prompt {
+  font-size: 13.5px;
+  line-height: 1.45;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.quiz-feedback {
+  font-size: 12.5px;
+  line-height: 1.42;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(122, 167, 255, 0.14);
+  color: #dce8ff;
+}
+
+.quiz-feedback.is-correct {
+  background: rgba(46, 178, 120, 0.22);
+  border: 1px solid rgba(90, 232, 170, 0.4);
+  color: #c8ffe4;
+}
+
+.quiz-feedback.is-wrong {
+  background: rgba(235, 130, 80, 0.18);
+  border: 1px solid rgba(255, 170, 120, 0.35);
+  color: #ffe0cc;
+}
+
+.quiz-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.compare-banner {
+  position: absolute;
+  top: calc(max(14px, env(safe-area-inset-top)) + 54px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 8px 5px 14px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--text-primary);
+  z-index: 19;
+  max-width: calc(100vw - 24px);
+}
+
 .popover-title {
   font-size: 12.5px;
   font-weight: 600;
@@ -1041,8 +1186,7 @@ body {
 }
 
 .info-more-btn {
-  width: 100%;
-  margin-top: 12px;
+  flex: 1;
   padding: 9px 14px;
   border-radius: 12px;
   border: 1px solid rgba(145, 178, 255, 0.28);
@@ -1056,6 +1200,100 @@ body {
   justify-content: space-between;
   cursor: pointer;
   transition: all 0.2s ease;
+}
+
+.info-action-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.info-speak-btn {
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(145, 178, 255, 0.28);
+  background: rgba(255, 255, 255, 0.05);
+  color: #dbe8ff;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+}
+
+.info-speak-btn:hover {
+  border-color: var(--panel-accent, var(--accent));
+  background: rgba(122, 167, 255, 0.2);
+}
+
+.info-speak-btn.is-speaking {
+  border-color: #8be0ff;
+  background: rgba(45, 118, 194, 0.42);
+  color: #ffffff;
+}
+
+.info-calc-box {
+  margin-top: 12px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  background: rgba(122, 167, 255, 0.07);
+  border: 1px solid rgba(145, 178, 255, 0.16);
+}
+
+.info-calc-inputs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 8px 0 10px;
+}
+
+.info-calc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.info-calc-input {
+  width: 100%;
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(145, 178, 255, 0.22);
+  background: rgba(6, 10, 24, 0.72);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.info-calc-results {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.info-calc-metric {
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(145, 178, 255, 0.1);
+}
+
+.info-calc-metric-label {
+  font-size: 10px;
+  color: var(--text-muted);
+  margin-bottom: 2px;
+}
+
+.info-calc-metric-val {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #eef4ff;
 }
 
 .info-more-btn:hover {
@@ -1306,11 +1544,17 @@ body {
 
   .date-popover,
   .audio-popover,
-  .vr-popover {
-    top: calc(max(10px, env(safe-area-inset-top)) + 78px);
+  .vr-popover,
+  .planetarium-popover {
+    top: calc(max(10px, env(safe-area-inset-top)) + 120px);
     left: max(10px, env(safe-area-inset-left));
     right: max(10px, env(safe-area-inset-right));
     width: auto;
+  }
+
+  .quiz-banner,
+  .compare-banner {
+    top: calc(max(10px, env(safe-area-inset-top)) + 120px);
   }
 
   .lang-btn,
@@ -1325,10 +1569,10 @@ body {
   }
 
   .hint-pill {
-    top: calc(max(10px, env(safe-area-inset-top)) + 36px);
+    top: calc(max(10px, env(safe-area-inset-top)) + 40px);
     left: max(10px, env(safe-area-inset-left));
     transform: none;
-    max-width: calc(100vw - 202px);
+    max-width: calc(100vw - 238px);
     font-size: 10.5px;
     line-height: 1.25;
     padding: 4px 8px 4px 10px;
@@ -1419,7 +1663,8 @@ body {
   .info-panel:not(.is-expanded) .info-stats-grid,
   .info-panel:not(.is-expanded) .info-moons-box,
   .info-panel:not(.is-expanded) .info-fact,
-  .info-panel:not(.is-expanded) .info-more-btn,
+  .info-panel:not(.is-expanded) .info-action-row,
+  .info-panel:not(.is-expanded) .info-calc-box,
   .info-panel:not(.is-expanded) .info-details-section,
   .info-panel:not(.is-expanded) .info-credits {
     display: none;

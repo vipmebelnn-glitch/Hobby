@@ -6,6 +6,7 @@ import {
   type CelestialBodyId,
 } from '../data/solarSystemData';
 import { getLocale, pickText, t } from '../i18n/translations';
+import { computeVisitorStats } from '../ui/InfoPanel';
 
 export async function checkVrSupported(): Promise<boolean> {
   if (!navigator.xr) return false;
@@ -18,6 +19,7 @@ export async function checkVrSupported(): Promise<boolean> {
 
 export interface VrBodyTarget {
   data: CelestialBodyData;
+  displayRadius?: number;
   getWorldPosition: (out: THREE.Vector3) => THREE.Vector3;
 }
 
@@ -27,6 +29,10 @@ export interface VrControllerCallbacks {
   onToggleTour: () => boolean;
   onToggleOrbits: () => boolean;
   onToggleLabels: () => boolean;
+  onToggleConstellations: () => boolean;
+  onToggleCompare: () => boolean;
+  onToggleQuiz: () => boolean;
+  onToggleSpeak: () => boolean;
   onSessionChange: (inVr: boolean) => void;
   getBodyTarget: (id: CelestialBodyId) => VrBodyTarget | null;
   getCameraResetState: () => { pos: THREE.Vector3; target: THREE.Vector3 };
@@ -34,7 +40,21 @@ export interface VrControllerCallbacks {
 }
 
 interface PanelButtonRect {
-  action: 'prev' | 'pause' | 'overview' | 'next' | 'tour' | 'orbits' | 'labels' | 'help' | 'details' | 'close';
+  action:
+    | 'prev'
+    | 'pause'
+    | 'overview'
+    | 'next'
+    | 'tour'
+    | 'orbits'
+    | 'labels'
+    | 'help'
+    | 'constellations'
+    | 'compare'
+    | 'quiz'
+    | 'speak'
+    | 'details'
+    | 'close';
   x: number;
   y: number;
   w: number;
@@ -66,13 +86,16 @@ interface VrFlyTransition {
 }
 
 const PANEL_CANVAS_W = 1024;
-const PANEL_CANVAS_BASE_H = 712;
+const PANEL_CANVAS_BASE_H = 780;
 const PANEL_WORLD_W = 1.62;
 const PANEL_WORLD_BASE_H = PANEL_WORLD_W * (PANEL_CANVAS_BASE_H / PANEL_CANVAS_W);
-const PANEL_BUTTON_H = 56;
+const PANEL_BUTTON_H = 54;
+const QUIZ_CANVAS_W = 1024;
+const QUIZ_CANVAS_H = 216;
 
 function buildPanelButtonRects(row1Y: number): PanelButtonRect[] {
-  const row2Y = row1Y + 72;
+  const row2Y = row1Y + 68;
+  const row3Y = row1Y + 136;
   return [
     { action: 'details', x: 688, y: 34, w: 224, h: 52 },
     { action: 'close', x: 924, y: 34, w: 52, h: 52 },
@@ -84,6 +107,10 @@ function buildPanelButtonRects(row1Y: number): PanelButtonRect[] {
     { action: 'orbits', x: 282, y: row2Y, w: 222, h: PANEL_BUTTON_H },
     { action: 'labels', x: 524, y: row2Y, w: 222, h: PANEL_BUTTON_H },
     { action: 'help', x: 766, y: row2Y, w: 210, h: PANEL_BUTTON_H },
+    { action: 'constellations', x: 48, y: row3Y, w: 214, h: PANEL_BUTTON_H },
+    { action: 'compare', x: 282, y: row3Y, w: 222, h: PANEL_BUTTON_H },
+    { action: 'quiz', x: 524, y: row3Y, w: 222, h: PANEL_BUTTON_H },
+    { action: 'speak', x: 766, y: row3Y, w: 210, h: PANEL_BUTTON_H },
   ];
 }
 
@@ -170,11 +197,15 @@ export class VrController {
   private infoPanelTex: THREE.CanvasTexture;
   private readonly infoPanelMesh: THREE.Mesh;
   private currentPanelCanvasH = PANEL_CANVAS_BASE_H;
-  private activeButtonRects: PanelButtonRect[] = buildPanelButtonRects(544);
+  private activeButtonRects: PanelButtonRect[] = buildPanelButtonRects(562);
 
   private readonly helpPanelCanvas = document.createElement('canvas');
   private readonly helpPanelTex: THREE.CanvasTexture;
   private readonly helpPanelMesh: THREE.Mesh;
+
+  private readonly quizPanelCanvas = document.createElement('canvas');
+  private readonly quizPanelTex: THREE.CanvasTexture;
+  private readonly quizPanelMesh: THREE.Mesh;
 
   private readonly raycaster = new THREE.Raycaster();
   private readonly tempMatrix = new THREE.Matrix4();
@@ -206,6 +237,14 @@ export class VrController {
   private tourActive = false;
   private orbitsEnabled = true;
   private labelsEnabled = true;
+  private constellationsEnabled = false;
+  private compareModeActive = false;
+  private isSpeaking = false;
+  private calcAgeYears = 10;
+  private calcWeightKg = 35;
+  private quizText: string | null = null;
+  private quizScoreText = '';
+  private quizFeedbackText: string | null = null;
   private vrDetailsMode = false;
   private anchorLocalYaw: number | null = null;
   private hoveredButton: PanelButtonRect['action'] | null = null;
@@ -337,6 +376,25 @@ export class VrController {
     this.helpPanelMesh.renderOrder = 30;
     this.helpPanelMesh.visible = false;
     this.vrRig.add(this.helpPanelMesh);
+
+    // 4b. Setup 3D Space Quiz Prompt Panel above eye level inside vrRig
+    this.quizPanelCanvas.width = QUIZ_CANVAS_W;
+    this.quizPanelCanvas.height = QUIZ_CANVAS_H;
+    this.quizPanelTex = new THREE.CanvasTexture(this.quizPanelCanvas);
+    this.quizPanelTex.colorSpace = THREE.SRGBColorSpace;
+
+    const quizGeo = new THREE.PlaneGeometry(1.88, 1.88 * (QUIZ_CANVAS_H / QUIZ_CANVAS_W));
+    const quizMat = new THREE.MeshBasicMaterial({
+      map: this.quizPanelTex,
+      transparent: true,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    this.quizPanelMesh = new THREE.Mesh(quizGeo, quizMat);
+    this.quizPanelMesh.position.set(0, 2.05, -2.05);
+    this.quizPanelMesh.renderOrder = 28;
+    this.quizPanelMesh.visible = false;
+    this.vrRig.add(this.quizPanelMesh);
     this.updateLocale();
 
     // 5. Listen for WebXR session lifecycle
@@ -372,6 +430,11 @@ export class VrController {
       c.grip.visible = true;
     }
     this.setHelpVisible(true);
+    if (this.quizText) {
+      this.positionPanelRelativeToHead(this.quizPanelMesh, 2.05, 0, 0.56, 0);
+      this.quizPanelMesh.visible = true;
+      this.redrawQuizPanel();
+    }
     this.callbacks.onSessionChange(true);
   };
 
@@ -381,6 +444,7 @@ export class VrController {
     this.focusedTarget = null;
     this.anchorLocalYaw = null;
     this.infoPanelMesh.visible = false;
+    this.quizPanelMesh.visible = false;
     this.vrDetailsMode = false;
     this.setHelpVisible(false);
     this.labelsGroup.visible = false;
@@ -448,6 +512,93 @@ export class VrController {
     if (this.currentPanelBody && this.infoPanelMesh.visible) {
       this.redrawInfoPanel();
     }
+  }
+
+  setConstellationsState(visible: boolean): void {
+    this.constellationsEnabled = visible;
+    if (this.currentPanelBody && this.infoPanelMesh.visible) {
+      this.redrawInfoPanel();
+    }
+  }
+
+  setCompareState(active: boolean): void {
+    this.compareModeActive = active;
+    if (this.currentPanelBody && this.infoPanelMesh.visible) {
+      this.redrawInfoPanel();
+    }
+  }
+
+  setSpeakState(speaking: boolean): void {
+    this.isSpeaking = speaking;
+    if (this.currentPanelBody && this.infoPanelMesh.visible) {
+      this.redrawInfoPanel();
+    }
+  }
+
+  setCalculatorProfile(ageYears: number, weightKg: number): void {
+    this.calcAgeYears = ageYears;
+    this.calcWeightKg = weightKg;
+    if (this.currentPanelBody && this.infoPanelMesh.visible) {
+      this.redrawInfoPanel();
+    }
+  }
+
+  setQuizState(text: string | null, scoreText: string, feedbackText: string | null): void {
+    this.quizText = text;
+    this.quizScoreText = scoreText;
+    this.quizFeedbackText = feedbackText;
+
+    const show = Boolean(text) && this.isPresenting();
+    this.quizPanelMesh.visible = show;
+    if (show) {
+      this.positionPanelRelativeToHead(this.quizPanelMesh, 2.05, 0, 0.56, 0, this.anchorLocalYaw ?? undefined);
+      this.redrawQuizPanel();
+    }
+    if (this.currentPanelBody && this.infoPanelMesh.visible) {
+      this.redrawInfoPanel();
+    }
+  }
+
+  private redrawQuizPanel(): void {
+    const ctx = this.quizPanelCanvas.getContext('2d');
+    if (!ctx || !this.quizText) return;
+
+    const locale = getLocale();
+    ctx.clearRect(0, 0, QUIZ_CANVAS_W, QUIZ_CANVAS_H);
+
+    drawRoundedRect(ctx, 8, 8, QUIZ_CANVAS_W - 16, QUIZ_CANVAS_H - 16, 26);
+    ctx.fillStyle = 'rgba(8, 14, 34, 0.94)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 200, 108, 0.52)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.font = '700 20px Inter, Segoe UI, system-ui, sans-serif';
+    ctx.fillStyle = '#ffd27d';
+    ctx.fillText(t('quizTitle', locale).toUpperCase(), 38, 42);
+
+    ctx.textAlign = 'right';
+    ctx.font = '700 22px Inter, Segoe UI, system-ui, sans-serif';
+    ctx.fillStyle = '#ffe5a8';
+    ctx.fillText(this.quizScoreText, QUIZ_CANVAS_W - 38, 42);
+
+    ctx.textAlign = 'left';
+    ctx.font = '600 24px Inter, Segoe UI, system-ui, sans-serif';
+    ctx.fillStyle = '#f2f6ff';
+    const lines = wrapTextLines(ctx, this.quizText, QUIZ_CANVAS_W - 76, 2);
+    lines.forEach((line, idx) => {
+      ctx.fillText(line, 38, 92 + idx * 32);
+    });
+
+    if (this.quizFeedbackText) {
+      ctx.font = '600 20px Inter, Segoe UI, system-ui, sans-serif';
+      ctx.fillStyle = '#8ef0b0';
+      ctx.fillText(this.quizFeedbackText, 38, 174, QUIZ_CANVAS_W - 76);
+    }
+
+    this.quizPanelTex.needsUpdate = true;
   }
 
   private getHeadPoseInRig(): { localPos: THREE.Vector3; localYaw: number } {
@@ -544,6 +695,9 @@ export class VrController {
     }
     if (this.helpPanelMesh?.visible) {
       this.redrawHelpPanel();
+    }
+    if (this.quizPanelMesh?.visible) {
+      this.redrawQuizPanel();
     }
   }
 
@@ -723,11 +877,11 @@ export class VrController {
       cursorY += factsH;
 
       const row1Y = cursorY + 18;
-      canvasH = row1Y + 72 + PANEL_BUTTON_H + 34;
+      canvasH = row1Y + 136 + PANEL_BUTTON_H + 28;
       this.activeButtonRects = buildPanelButtonRects(row1Y);
       this.resizeInfoPanelCanvas(canvasH);
     } else {
-      this.activeButtonRects = buildPanelButtonRects(544);
+      this.activeButtonRects = buildPanelButtonRects(562);
       this.resizeInfoPanelCanvas(PANEL_CANVAS_BASE_H);
     }
 
@@ -841,23 +995,42 @@ export class VrController {
       });
 
       // Cosmic fact box
-      drawRoundedRect(ctx, 48, 434, PANEL_CANVAS_W - 96, 86, 16);
+      drawRoundedRect(ctx, 48, 430, PANEL_CANVAS_W - 96, 74, 14);
       ctx.fillStyle = 'rgba(122, 167, 255, 0.1)';
       ctx.fill();
 
-      ctx.font = '700 16px Inter, Segoe UI, system-ui, sans-serif';
+      ctx.font = '700 15px Inter, Segoe UI, system-ui, sans-serif';
       ctx.fillStyle = body.accentColor;
-      ctx.fillText(t('factTitle', locale).toUpperCase(), 68, 458);
+      ctx.fillText(t('factTitle', locale).toUpperCase(), 68, 450);
 
-      ctx.font = '400 19px Inter, Segoe UI, system-ui, sans-serif';
+      ctx.font = '400 18px Inter, Segoe UI, system-ui, sans-serif';
       ctx.fillStyle = '#dce7ff';
       const factLines = wrapTextLines(ctx, pickText(body.fact, locale), PANEL_CANVAS_W - 136, 2);
       factLines.forEach((line, idx) => {
-        ctx.fillText(line, 68, 484 + idx * 24);
+        ctx.fillText(line, 68, 474 + idx * 21);
       });
+
+      // Compact "Me on This World" badge line for natural bodies
+      const calcStats = computeVisitorStats(body, {
+        ageYears: this.calcAgeYears,
+        weightKg: this.calcWeightKg,
+      });
+      if (calcStats) {
+        drawRoundedRect(ctx, 48, 512, PANEL_CANVAS_W - 96, 38, 12);
+        ctx.fillStyle = 'rgba(130, 195, 255, 0.12)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(130, 195, 255, 0.24)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        const summary = `${t('meOnPlanetTitle', locale)}:  ${t('meYourAge', locale)}: ${calcStats.ageStr} ${t('meYearsUnit', locale)}  ·  ${t('meYourWeight', locale)}: ${calcStats.weightStr} ${t('meKgUnit', locale)}  ·  ${t('meYourJump', locale)}: ${calcStats.jumpStr} ${t('meHigherUnit', locale)}`;
+        ctx.font = '600 17px Inter, Segoe UI, system-ui, sans-serif';
+        ctx.fillStyle = '#bfe0ff';
+        ctx.fillText(summary, 66, 531, PANEL_CANVAS_W - 132);
+      }
     }
 
-    // Header details toggle + Bottom 2 rows of 4 interactive buttons
+    // Header details toggle + Bottom 3 rows of 4 interactive buttons
     const currentIdx = SOLAR_SYSTEM_BODIES.findIndex((b) => b.id === body.id);
     const prevBody =
       SOLAR_SYSTEM_BODIES[(currentIdx - 1 + SOLAR_SYSTEM_BODIES.length) % SOLAR_SYSTEM_BODIES.length];
@@ -874,6 +1047,10 @@ export class VrController {
       orbits: t('orbits', locale),
       labels: t('labels', locale),
       help: t('vrHelpBtn', locale),
+      constellations: t('constellations', locale),
+      compare: t('compareSizes', locale),
+      quiz: t('quiz', locale),
+      speak: this.isSpeaking ? t('voiceStop', locale) : `🔊 ${t('voiceSpeak', locale)}`,
     };
 
     const activeButtons: Partial<Record<PanelButtonRect['action'], boolean>> = {
@@ -881,6 +1058,10 @@ export class VrController {
       tour: this.tourActive,
       orbits: this.orbitsEnabled,
       labels: this.labelsEnabled,
+      constellations: this.constellationsEnabled,
+      compare: this.compareModeActive,
+      quiz: Boolean(this.quizText),
+      speak: this.isSpeaking,
       help: this.helpPanelMesh.visible,
     };
 
@@ -983,17 +1164,22 @@ export class VrController {
     this.vrDetailsMode = false;
     this.positionPanelRelativeToHead(this.infoPanelMesh, 1.82, 1.68, -0.06, -0.62, refLocalYaw);
     this.infoPanelMesh.visible = true;
+    if (this.quizText) {
+      this.positionPanelRelativeToHead(this.quizPanelMesh, 2.05, 0, 0.56, 0, refLocalYaw);
+      this.quizPanelMesh.visible = true;
+    }
     this.redrawInfoPanel();
 
     target.getWorldPosition(this.currentFocusPos);
     this.prevFocusPos.copy(this.currentFocusPos);
 
     const { visualRadius, id: bodyId, isArtificial, isComet } = target.data;
+    const radius = target.displayRadius ?? visualRadius;
     const dist = isArtificial
-      ? Math.max(visualRadius * 5.2, 0.85)
+      ? Math.max(radius * 5.2, 0.85)
       : isComet
         ? 4.4
-        : Math.max(visualRadius * (bodyId === 'saturn' ? 5.8 : 3.9), 3.0);
+        : Math.max(radius * (bodyId === 'saturn' ? 5.8 : 3.9), 3.0);
 
     let desiredEyeOffset: THREE.Vector3;
     if (this.currentFocusPos.lengthSq() > 0.01) {
@@ -1029,6 +1215,21 @@ export class VrController {
       desiredEyeOffset.z - rz,
     );
     this.flyTransition.fixedDest = undefined;
+  }
+
+  focusLineupInVr(center: THREE.Vector3): void {
+    this.focusedTarget = null;
+    this.currentPanelBody = null;
+    this.infoPanelMesh.visible = false;
+    this.anchorLocalYaw = null;
+
+    this.flyTransition.active = true;
+    this.flyTransition.elapsed = 0;
+    this.flyTransition.duration = 1.25;
+    this.flyTransition.startRigPos.copy(this.vrRig.position);
+    this.flyTransition.startRigYaw = this.vrRig.rotation.y;
+    this.flyTransition.deltaRigYaw = wrapAnglePi(0 - this.vrRig.rotation.y);
+    this.flyTransition.fixedDest = center.clone();
   }
 
   private onControllerSelect(grip: THREE.Group): void {
@@ -1105,6 +1306,22 @@ export class VrController {
     }
     if (action === 'help') {
       this.setHelpVisible(!this.helpPanelMesh.visible);
+      return;
+    }
+    if (action === 'constellations') {
+      this.setConstellationsState(this.callbacks.onToggleConstellations());
+      return;
+    }
+    if (action === 'compare') {
+      this.setCompareState(this.callbacks.onToggleCompare());
+      return;
+    }
+    if (action === 'quiz') {
+      this.callbacks.onToggleQuiz();
+      return;
+    }
+    if (action === 'speak') {
+      this.setSpeakState(this.callbacks.onToggleSpeak());
       return;
     }
 
@@ -1349,6 +1566,9 @@ export class VrController {
     this.helpPanelMesh.geometry.dispose();
     (this.helpPanelMesh.material as THREE.Material).dispose();
     this.helpPanelTex.dispose();
+    this.quizPanelMesh.geometry.dispose();
+    (this.quizPanelMesh.material as THREE.Material).dispose();
+    this.quizPanelTex.dispose();
 
     for (const entry of this.labelSprites.values()) {
       entry.tex.dispose();

@@ -4,6 +4,7 @@ import type { CelestialBodyData } from '../data/solarSystemData';
 
 export interface FocusTarget {
   data: CelestialBodyData;
+  displayRadius?: number;
   getWorldPosition: (out: THREE.Vector3) => THREE.Vector3;
 }
 
@@ -68,7 +69,8 @@ export class CameraController {
     target.getWorldPosition(this.currentFocusPos);
     this.prevFocusPos.copy(this.currentFocusPos);
 
-    const { visualRadius, id, isArtificial, isComet } = target.data;
+    const { id, isArtificial, isComet } = target.data;
+    const visualRadius = target.displayRadius ?? target.data.visualRadius;
     const isNarrowPortrait = this.camera.aspect < 0.85;
     let distance: number;
     if (isArtificial) {
@@ -103,6 +105,19 @@ export class CameraController {
     this.transition.startTarget.copy(this.controls.target);
     this.transition.endOffset.copy(approachDir.multiplyScalar(distance));
     this.transition.fixedEndTarget = undefined;
+  }
+
+  focusLineup(center: THREE.Vector3, distance: number): void {
+    this.focused = null;
+    const isNarrowPortrait = this.camera.aspect < 0.85;
+    const dist = distance * (isNarrowPortrait ? 1.55 : 1.0);
+    this.transition.active = true;
+    this.transition.elapsed = 0;
+    this.transition.duration = 1.25;
+    this.transition.startPos.copy(this.camera.position);
+    this.transition.startTarget.copy(this.controls.target);
+    this.transition.endOffset.set(0, dist * 0.14, dist);
+    this.transition.fixedEndTarget = center.clone();
   }
 
   resetOverview(): void {

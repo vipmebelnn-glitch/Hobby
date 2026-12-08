@@ -10,6 +10,8 @@ import {
 } from '../data/solarSystemData';
 import { CameraController, type FocusTarget } from './CameraController';
 import { CometSystem } from './CometSystem';
+import { ConstellationSystem } from './ConstellationSystem';
+import { MeteorShowerSystem } from './MeteorShowerSystem';
 import {
   applyPlanetQuality,
   createAsteroidBelt,
@@ -27,6 +29,31 @@ import { VrController, type VrBodyTarget } from './VrController';
 const BASE_SIM_TIME_SCALE = 0.25;
 const TWO_PI = Math.PI * 2;
 
+const COMPARISON_ORDER: CelestialBodyId[] = [
+  'mercury',
+  'venus',
+  'earth',
+  'mars',
+  'jupiter',
+  'saturn',
+  'uranus',
+  'neptune',
+  'pluto',
+];
+
+const COMPARISON_RADII: Partial<Record<CelestialBodyId, number>> = {
+  sun: 24.0,
+  mercury: 0.38,
+  venus: 0.95,
+  earth: 1.0,
+  mars: 0.53,
+  jupiter: 11.21,
+  saturn: 9.45,
+  uranus: 4.01,
+  neptune: 3.88,
+  pluto: 0.19,
+};
+
 export interface ProjectedBodyScreenPos {
   id: CelestialBodyId;
   data: CelestialBodyData;
@@ -38,6 +65,7 @@ export interface ProjectedBodyScreenPos {
 
 export interface SolarSceneCallbacks {
   onSelectBody: (body: CelestialBodyData | null) => void;
+  onCanvasPickBody?: (id: CelestialBodyId) => void;
   onLoadProgress?: (loaded: number, total: number) => void;
   onDateTick?: (date: Date) => void;
   onVrSelectBody?: (id: CelestialBodyId | null, preserveAnchor?: boolean) => void;
@@ -45,6 +73,10 @@ export interface SolarSceneCallbacks {
   onVrToggleTour?: () => boolean;
   onVrToggleOrbits?: () => boolean;
   onVrToggleLabels?: () => boolean;
+  onVrToggleConstellations?: () => boolean;
+  onVrToggleCompare?: () => boolean;
+  onVrToggleQuiz?: () => boolean;
+  onVrToggleSpeak?: () => boolean;
   onVrSessionChange?: (inVr: boolean) => void;
   initialQuality?: TextureQuality;
 }
@@ -61,10 +93,15 @@ export class SolarScene {
   private readonly textureLoader: TextureLoaderSafe;
 
   private readonly skybox: SkyboxHandle;
+  private readonly constellations: ConstellationSystem;
+  private readonly meteors: MeteorShowerSystem;
   private readonly sun: SunHandle;
   private readonly sunData: CelestialBodyData;
   private readonly asteroidBelt: AsteroidBeltHandle;
   private readonly comets: CometSystem;
+  private readonly comparisonLight: THREE.DirectionalLight;
+  private readonly eclipseGroup: THREE.Group;
+  private readonly eclipseCone: THREE.Mesh;
   private readonly planets = new Map<CelestialBodyId, PlanetInstance>();
   private readonly pickTargets: THREE.Object3D[] = [];
   private readonly orbitLines: THREE.LineLoop[] = [];
@@ -76,6 +113,8 @@ export class SolarScene {
   private selectedId: CelestialBodyId | null = null;
   private hoveredId: CelestialBodyId | null = null;
   private orbitsVisible = true;
+  private comparisonMode = false;
+  private activeEclipse: 'solar' | 'lunar' | null = null;
   private textureQuality: TextureQuality;
   private elapsedTime = 0;
   private simDate = new Date();
@@ -143,9 +182,34 @@ export class SolarScene {
       callbacks.onLoadProgress,
     );
 
-    // 1. Milky Way & 3D Starfield
+    // 1. Milky Way, Constellations & Shooting Stars
     this.skybox = createSkyboxAndStars(this.textureLoader, isMobile, this.textureQuality);
     this.scene.add(this.skybox.group);
+
+    this.constellations = new ConstellationSystem();
+    this.scene.add(this.constellations.group);
+
+    this.meteors = new MeteorShowerSystem();
+    this.scene.add(this.meteors.group);
+
+    this.comparisonLight = new THREE.DirectionalLight(0xfff6ea, 2.2);
+    this.comparisonLight.position.set(15, 18, 95);
+    this.comparisonLight.visible = false;
+    this.scene.add(this.comparisonLight);
+
+    this.eclipseGroup = new THREE.Group();
+    this.eclipseGroup.visible = false;
+    const coneGeo = new THREE.CylinderGeometry(0.16, 0.56, 3.6, 24, 1, true);
+    coneGeo.rotateZ(Math.PI / 2);
+    const coneMat = new THREE.MeshBasicMaterial({
+      color: 0x05070e,
+      transparent: true,
+      opacity: 0.62,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    this.eclipseCone = new THREE.Mesh(coneGeo, coneMat);
+    this.eclipseGroup.add(this.eclipseCone);
 
     // 2. Sun
     const sunBody = SOLAR_SYSTEM_BODIES.find((b) => b.id === 'sun');
@@ -188,6 +252,10 @@ export class SolarScene {
     this.pickTargets.push(...this.comets.getHitMeshes());
 
     // 5. Set real J2000 ephemeris angles for today without firing UI callbacks during construction
+    const earthInst = this.planets.get('earth');
+    if (earthInst) {
+      earthInst.positionGroup.add(this.eclipseGroup);
+    }
     this.setSimulationDate(new Date(), false);
 
     // 6. Initialize WebXR VR controller & 3D holographic panel
@@ -209,6 +277,11 @@ export class SolarScene {
         onToggleTour: () => this.callbacks.onVrToggleTour?.() ?? false,
         onToggleOrbits: () => this.callbacks.onVrToggleOrbits?.() ?? this.orbitsVisible,
         onToggleLabels: () => this.callbacks.onVrToggleLabels?.() ?? true,
+        onToggleConstellations: () =>
+          this.callbacks.onVrToggleConstellations?.() ?? this.constellations.isVisible(),
+        onToggleCompare: () => this.callbacks.onVrToggleCompare?.() ?? this.comparisonMode,
+        onToggleQuiz: () => this.callbacks.onVrToggleQuiz?.() ?? false,
+        onToggleSpeak: () => this.callbacks.onVrToggleSpeak?.() ?? false,
         onSessionChange: (inVr) => {
           this.controls.enabled = !inVr;
           this.callbacks.onVrSessionChange?.(inVr);
@@ -217,7 +290,8 @@ export class SolarScene {
           if (id === 'sun') {
             return {
               data: this.sunData,
-              getWorldPosition: (out) => out.set(0, 0, 0),
+              displayRadius: this.comparisonMode ? COMPARISON_RADII.sun : undefined,
+              getWorldPosition: (out) => this.sun.group.getWorldPosition(out),
             };
           }
           const bodyData = getBodyById(id);
@@ -234,6 +308,7 @@ export class SolarScene {
           if (!inst) return null;
           return {
             data: inst.data,
+            displayRadius: this.comparisonMode ? COMPARISON_RADII[inst.data.id] : undefined,
             getWorldPosition: (out) => inst.positionGroup.getWorldPosition(out),
           };
         },
@@ -291,7 +366,11 @@ export class SolarScene {
 
     const hitId = this.raycastAtClientPos(e.clientX, e.clientY);
     if (hitId) {
-      this.selectBody(hitId);
+      if (this.callbacks.onCanvasPickBody) {
+        this.callbacks.onCanvasPickBody(hitId);
+      } else {
+        this.selectBody(hitId);
+      }
     }
   };
 
@@ -316,7 +395,9 @@ export class SolarScene {
     // Prefer direct visual mesh hit if one is close, otherwise return first intersected bodyId
     for (const hit of hits) {
       const id = hit.object.userData.bodyId as CelestialBodyId | undefined;
-      if (id) return id;
+      if (!id) continue;
+      if (this.comparisonMode && COMPARISON_RADII[id] == null) continue;
+      return id;
     }
     return null;
   }
@@ -357,7 +438,8 @@ export class SolarScene {
       } else {
         const target: FocusTarget = {
           data: this.sunData,
-          getWorldPosition: (out) => out.set(0, 0, 0),
+          displayRadius: this.comparisonMode ? COMPARISON_RADII.sun : undefined,
+          getWorldPosition: (out) => this.sun.group.getWorldPosition(out),
         };
         this.cameraController.focusOn(target);
       }
@@ -391,6 +473,7 @@ export class SolarScene {
     } else {
       const target: FocusTarget = {
         data: inst.data,
+        displayRadius: this.comparisonMode ? COMPARISON_RADII[inst.data.id] : undefined,
         getWorldPosition: (out) => inst.positionGroup.getWorldPosition(out),
       };
       this.cameraController.focusOn(target);
@@ -404,15 +487,178 @@ export class SolarScene {
 
   setOrbitsVisible(visible: boolean): void {
     this.orbitsVisible = visible;
-    for (const line of this.orbitLines) {
-      line.visible = visible;
+    if (!this.comparisonMode) {
+      for (const line of this.orbitLines) {
+        line.visible = visible;
+      }
+      this.comets.setOrbitsVisible(visible);
     }
-    this.comets.setOrbitsVisible(visible);
     this.vrController.setOrbitsState(visible);
   }
 
   getOrbitsVisible(): boolean {
     return this.orbitsVisible;
+  }
+
+  setConstellationsVisible(visible: boolean): void {
+    this.constellations.setVisible(visible);
+    this.vrController.setConstellationsState(visible);
+  }
+
+  getConstellationsVisible(): boolean {
+    return this.constellations.isVisible();
+  }
+
+  getComparisonMode(): boolean {
+    return this.comparisonMode;
+  }
+
+  setComparisonMode(active: boolean): void {
+    if (this.comparisonMode === active) return;
+    this.comparisonMode = active;
+    this.clearEclipseVisuals();
+    this.vrController.setCompareState(active);
+
+    const earthInst = this.planets.get('earth');
+
+    if (active) {
+      for (const line of this.orbitLines) {
+        line.visible = false;
+      }
+      this.comets.setOrbitsVisible(false);
+      this.comets.group.visible = false;
+      this.asteroidBelt.mesh.visible = false;
+      this.comparisonLight.visible = true;
+
+      const sunScale = (COMPARISON_RADII.sun ?? 24) / this.sunData.visualRadius;
+      this.sun.group.scale.setScalar(sunScale);
+      this.sun.group.position.set(-58, 0, 0);
+
+      let cursorX = -30.5;
+      for (const id of COMPARISON_ORDER) {
+        const inst = this.planets.get(id);
+        const targetR = COMPARISON_RADII[id];
+        if (!inst || targetR == null) continue;
+
+        const scale = targetR / inst.data.visualRadius;
+        const halfFootprint =
+          id === 'saturn' ? Math.max(targetR, 23.6) : id === 'uranus' ? Math.max(targetR, 7.6) : Math.max(targetR, 1.1);
+        const centerX = cursorX + 2.6 + halfFootprint;
+        cursorX = centerX + halfFootprint;
+
+        inst.orbitInclinationGroup.rotation.z = 0;
+        inst.orbitPivot.rotation.y = 0;
+        inst.positionGroup.position.set(centerX, 0, 0);
+        inst.positionGroup.visible = true;
+        inst.axialGroup.scale.setScalar(scale);
+        inst.hitMesh.scale.setScalar(scale);
+      }
+
+      for (const inst of this.planets.values()) {
+        if (COMPARISON_RADII[inst.data.id] == null) {
+          inst.positionGroup.visible = false;
+        }
+      }
+
+      if (earthInst && earthInst.mesh instanceof THREE.Mesh && earthInst.mesh.material instanceof THREE.ShaderMaterial) {
+        earthInst.mesh.material.uniforms.uSunPos.value.set(12, 16, 80);
+      }
+
+      this.scene.updateMatrixWorld();
+      for (const inst of this.planets.values()) {
+        inst.positionGroup.getWorldPosition(inst.worldPos);
+        inst.prevWorldPos.copy(inst.worldPos);
+      }
+
+      if (this.vrController.isPresenting()) {
+        this.vrController.focusLineupInVr(new THREE.Vector3(24, 2, 68));
+      } else {
+        this.cameraController.focusLineup(new THREE.Vector3(24, 0, 0), 96);
+      }
+      this.callbacks.onSelectBody(null);
+      this.selectedId = null;
+    } else {
+      this.comparisonLight.visible = false;
+      this.sun.group.position.set(0, 0, 0);
+      this.sun.group.scale.setScalar(1);
+      this.comets.group.visible = true;
+      this.asteroidBelt.mesh.visible = true;
+
+      for (const inst of this.planets.values()) {
+        inst.positionGroup.visible = true;
+        inst.orbitInclinationGroup.rotation.z = THREE.MathUtils.degToRad(inst.data.orbitInclinationDeg);
+        inst.positionGroup.position.set(inst.data.orbitRadius, 0, 0);
+        inst.axialGroup.scale.setScalar(1);
+        inst.hitMesh.scale.setScalar(1);
+      }
+
+      if (earthInst && earthInst.mesh instanceof THREE.Mesh && earthInst.mesh.material instanceof THREE.ShaderMaterial) {
+        earthInst.mesh.material.uniforms.uSunPos.value.set(0, 0, 0);
+      }
+
+      for (const line of this.orbitLines) {
+        line.visible = this.orbitsVisible;
+      }
+      this.comets.setOrbitsVisible(this.orbitsVisible);
+      this.setSimulationDate(this.simDate, false);
+      this.selectBody(null);
+    }
+  }
+
+  clearEclipseVisuals(): void {
+    if (this.activeEclipse === null) return;
+    this.activeEclipse = null;
+    this.eclipseGroup.visible = false;
+    const moonInst = this.planets.get('moon');
+    if (moonInst) {
+      moonInst.orbitInclinationGroup.rotation.z = THREE.MathUtils.degToRad(moonInst.data.orbitInclinationDeg);
+      if (moonInst.mesh instanceof THREE.Mesh && moonInst.mesh.material instanceof THREE.MeshStandardMaterial) {
+        moonInst.mesh.material.emissive.setHex(0x000000);
+        moonInst.mesh.material.emissiveIntensity = 0;
+      }
+    }
+  }
+
+  triggerEclipse(kind: 'solar' | 'lunar'): void {
+    if (this.comparisonMode) {
+      this.setComparisonMode(false);
+    }
+
+    const eclipseDate =
+      kind === 'solar' ? new Date('2026-08-12T17:47:00Z') : new Date('2026-03-03T11:33:00Z');
+    this.setSimulationDate(eclipseDate, true);
+
+    const moonInst = this.planets.get('moon');
+    if (!moonInst) return;
+
+    this.activeEclipse = kind;
+    moonInst.orbitInclinationGroup.rotation.z = 0;
+
+    if (kind === 'solar') {
+      moonInst.orbitAngle = Math.PI;
+      moonInst.orbitPivot.rotation.y = Math.PI;
+      this.eclipseGroup.visible = true;
+      this.eclipseCone.position.set(-2.55, 0, 0);
+      this.eclipseCone.scale.set(1, 0.56, 1);
+      if (moonInst.mesh instanceof THREE.Mesh && moonInst.mesh.material instanceof THREE.MeshStandardMaterial) {
+        moonInst.mesh.material.emissive.setHex(0x000000);
+        moonInst.mesh.material.emissiveIntensity = 0;
+      }
+      this.scene.updateMatrixWorld();
+      this.selectBody('earth');
+    } else {
+      moonInst.orbitAngle = 0;
+      moonInst.orbitPivot.rotation.y = 0;
+      this.eclipseGroup.visible = true;
+      this.eclipseCone.position.set(1.9, 0, 0);
+      this.eclipseCone.scale.set(1.15, 1.05, 1.15);
+      if (moonInst.mesh instanceof THREE.Mesh && moonInst.mesh.material instanceof THREE.MeshStandardMaterial) {
+        moonInst.mesh.material.emissive.setHex(0x9e2812);
+        moonInst.mesh.material.emissiveIntensity = 0.78;
+      }
+      this.scene.updateMatrixWorld();
+      this.selectBody('moon');
+    }
   }
 
   getTextureQuality(): TextureQuality {
@@ -430,7 +676,9 @@ export class SolarScene {
   }
 
   setSimulationDate(date: Date, notify = true): void {
+    this.clearEclipseVisuals();
     this.simDate = new Date(date.getTime());
+    if (this.comparisonMode) return;
     for (const inst of this.planets.values()) {
       inst.orbitAngle = getBodyOrbitalAngleRad(inst.data.id, this.simDate);
       inst.orbitPivot.rotation.y = inst.orbitAngle;
@@ -466,24 +714,29 @@ export class SolarScene {
     const effectiveSpeed = simSpeed * BASE_SIM_TIME_SCALE;
 
     this.skybox.update(this.elapsedTime);
+    this.meteors.update(deltaTime, paused || this.comparisonMode);
     this.sun.update(this.elapsedTime, deltaTime, paused, effectiveSpeed);
-    this.asteroidBelt.update(deltaTime, paused, effectiveSpeed);
-    this.comets.update(deltaTime, paused, effectiveSpeed);
+    if (!this.comparisonMode) {
+      this.asteroidBelt.update(deltaTime, paused, effectiveSpeed);
+      this.comets.update(deltaTime, paused, effectiveSpeed);
+    }
 
     if (!paused) {
       const baseOrbitFactor = 0.14;
       let earthDeltaRad = 0;
 
       for (const inst of this.planets.values()) {
-        const orbitDelta = inst.data.orbitSpeed * baseOrbitFactor * effectiveSpeed * deltaTime;
-        if (inst.data.id === 'earth') {
-          earthDeltaRad = orbitDelta;
+        if (!this.comparisonMode) {
+          const orbitDelta = inst.data.orbitSpeed * baseOrbitFactor * effectiveSpeed * deltaTime;
+          if (inst.data.id === 'earth') {
+            earthDeltaRad = orbitDelta;
+          }
+          inst.orbitAngle += orbitDelta;
+          if (inst.orbitAngle > TWO_PI) {
+            inst.orbitAngle -= TWO_PI;
+          }
+          inst.orbitPivot.rotation.y = inst.orbitAngle;
         }
-        inst.orbitAngle += orbitDelta;
-        if (inst.orbitAngle > TWO_PI) {
-          inst.orbitAngle -= TWO_PI;
-        }
-        inst.orbitPivot.rotation.y = inst.orbitAngle;
 
         const spinDelta = inst.data.rotationSpeed * effectiveSpeed * deltaTime;
         inst.mesh.rotation.y += spinDelta;
@@ -494,6 +747,17 @@ export class SolarScene {
           inst.cloudsMesh.rotation.y += spinDelta * 1.18;
           if (Math.abs(inst.cloudsMesh.rotation.y) > TWO_PI * 10) {
             inst.cloudsMesh.rotation.y %= TWO_PI;
+          }
+        }
+      }
+
+      if (this.activeEclipse && !this.comparisonMode) {
+        const moonInst = this.planets.get('moon');
+        if (moonInst) {
+          const targetAngle = this.activeEclipse === 'solar' ? Math.PI : 0;
+          const diff = Math.abs(((moonInst.orbitAngle - targetAngle + Math.PI * 3) % TWO_PI) - Math.PI);
+          if (diff > 0.35) {
+            this.clearEclipseVisuals();
           }
         }
       }
@@ -542,6 +806,19 @@ export class SolarScene {
 
   updateVrLocale(): void {
     this.vrController.updateLocale();
+    this.constellations.updateLocale();
+  }
+
+  syncVrSpeakState(speaking: boolean): void {
+    this.vrController.setSpeakState(speaking);
+  }
+
+  syncVrQuizState(text: string | null, scoreText: string, feedbackText: string | null): void {
+    this.vrController.setQuizState(text, scoreText, feedbackText);
+  }
+
+  syncVrCalculatorProfile(ageYears: number, weightKg: number): void {
+    this.vrController.setCalculatorProfile(ageYears, weightKg);
   }
 
   syncVrPauseState(paused: boolean): void {
@@ -566,8 +843,10 @@ export class SolarScene {
     const results: ProjectedBodyScreenPos[] = [];
 
     // Sun
-    this.tempVec.set(0, this.sunData.visualRadius + 0.9, 0);
-    const sunDist = this.camera.position.length();
+    const sunWorld = this.sun.group.getWorldPosition(new THREE.Vector3());
+    const sunRad = this.comparisonMode ? (COMPARISON_RADII.sun ?? 24) : this.sunData.visualRadius;
+    this.tempVec.set(sunWorld.x, sunWorld.y + sunRad + 0.9, sunWorld.z);
+    const sunDist = this.camera.position.distanceTo(sunWorld);
     this.tempVec.project(this.camera);
     results.push({
       id: 'sun',
@@ -580,11 +859,14 @@ export class SolarScene {
 
     // Planets, Moons & Spacecraft
     for (const inst of this.planets.values()) {
-      if (inst.data.hideLabel) continue;
+      if (inst.data.hideLabel || !inst.positionGroup.visible) continue;
+      const rad = this.comparisonMode
+        ? (COMPARISON_RADII[inst.data.id] ?? inst.data.visualRadius)
+        : inst.data.visualRadius;
       const labelOffsetY =
         inst.data.id === 'saturn'
-          ? inst.data.visualRadius + 1.4
-          : inst.data.visualRadius + 0.55;
+          ? rad + (this.comparisonMode ? 3.2 : 1.4)
+          : rad + 0.55;
       this.tempVec.copy(inst.worldPos);
       this.tempVec.y += labelOffsetY;
       const dist = this.camera.position.distanceTo(inst.worldPos);
@@ -609,7 +891,8 @@ export class SolarScene {
     }
 
     // Comets
-    for (const comet of this.comets.getComets()) {
+    if (!this.comparisonMode) {
+      for (const comet of this.comets.getComets()) {
       const cometData = getBodyById(comet.id);
       if (!cometData || cometData.hideLabel) continue;
       this.tempVec.copy(comet.worldPos);
@@ -633,6 +916,7 @@ export class SolarScene {
         visible: inFrustum,
         distanceToCamera: dist,
       });
+    }
     }
 
     return results;
@@ -664,6 +948,10 @@ export class SolarScene {
     this.vrController.dispose();
     this.controls.dispose();
     this.skybox.dispose();
+    this.constellations.dispose();
+    this.meteors.dispose();
+    this.eclipseCone.geometry.dispose();
+    (this.eclipseCone.material as THREE.Material).dispose();
     this.sun.dispose();
     this.asteroidBelt.dispose();
     this.comets.dispose();

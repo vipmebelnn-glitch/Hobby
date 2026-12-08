@@ -10,6 +10,7 @@ import {
 import { getAllUiKeys, getUiStringsDictionary } from '../i18n/translations';
 import { sliderToSpeed, speedToSlider } from '../ui/HudController';
 import { ASTEROID_BELT, getChildrenOfBody, SOLAR_SYSTEM_BODIES } from './solarSystemData';
+import { QUIZ_QUESTIONS } from './quizQuestions';
 import { getBodyDetails } from './planetDetails';
 
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
@@ -27,7 +28,10 @@ describe('Solar System Data, Ephemeris & Localization', () => {
       'hubble',
       'gps',
       'commsat',
+      'jwst',
       'mars',
+      'phobos',
+      'deimos',
       'jupiter',
       'io',
       'europa',
@@ -38,6 +42,7 @@ describe('Solar System Data, Ephemeris & Localization', () => {
       'uranus',
       'neptune',
       'pluto',
+      'voyager1',
       'halley',
       'halebopp',
     ]);
@@ -82,7 +87,7 @@ describe('Solar System Data, Ephemeris & Localization', () => {
     }
 
     // Verify satellite orbits clear their parent planet/rings and each other
-    for (const parentId of ['earth', 'jupiter', 'saturn'] as const) {
+    for (const parentId of ['earth', 'mars', 'jupiter', 'saturn'] as const) {
       const parent = SOLAR_SYSTEM_BODIES.find((b) => b.id === parentId)!;
       const children = getChildrenOfBody(parentId).sort((a, b) => a.orbitRadius - b.orbitRadius);
       const parentInnerBarrier = parent.ring ? parent.ring.outerRadius : parent.visualRadius;
@@ -209,13 +214,42 @@ describe('Solar System Data, Ephemeris & Localization', () => {
     }
   });
 
-  it('marks artificial Earth satellites with hideLabel and isArtificial flags', () => {
+  it('marks artificial spacecraft with isArtificial, spacecraftKind, and expected labels', () => {
     const artificial = SOLAR_SYSTEM_BODIES.filter((b) => b.isArtificial);
-    expect(artificial.map((b) => b.id)).toEqual(['iss', 'hubble', 'gps', 'commsat']);
+    expect(artificial.map((b) => b.id)).toEqual(['iss', 'hubble', 'gps', 'commsat', 'jwst', 'voyager1']);
     for (const craft of artificial) {
-      expect(craft.parentId).toBe('earth');
-      expect(craft.hideLabel).toBe(true);
+      if (craft.id === 'voyager1') {
+        expect(craft.parentId).toBeUndefined();
+        expect(craft.hideLabel).toBe(false);
+      } else {
+        expect(craft.parentId).toBe('earth');
+        expect(craft.hideLabel).toBe(true);
+      }
       expect(craft.spacecraftKind).toBeTruthy();
+    }
+  });
+
+  it('provides gravity & orbital periods for natural bodies and validates 15+ quiz questions', () => {
+    const naturalBodies = SOLAR_SYSTEM_BODIES.filter((b) => !b.isArtificial && !b.isComet);
+    for (const body of naturalBodies) {
+      expect(body.surfaceGravityG).toBeTypeOf('number');
+      expect(body.surfaceGravityG!).toBeGreaterThan(0);
+      if (body.id !== 'sun') {
+        expect(body.orbitalPeriodYears).toBeTypeOf('number');
+        expect(body.orbitalPeriodYears!).toBeGreaterThan(0);
+      }
+    }
+
+    const validIds = new Set(SOLAR_SYSTEM_BODIES.map((b) => b.id));
+    expect(QUIZ_QUESTIONS.length).toBeGreaterThanOrEqual(15);
+    for (const q of QUIZ_QUESTIONS) {
+      expect(validIds.has(q.targetId)).toBe(true);
+      expect(q.prompt.ru.trim().length).toBeGreaterThan(10);
+      expect(q.prompt.en.trim().length).toBeGreaterThan(10);
+      expect(q.hint.ru.trim().length).toBeGreaterThan(5);
+      expect(q.hint.en.trim().length).toBeGreaterThan(5);
+      expect(q.funFact.ru.trim().length).toBeGreaterThan(5);
+      expect(q.funFact.en.trim().length).toBeGreaterThan(5);
     }
   });
 

@@ -36,6 +36,10 @@ const J2000_ELEMENTS: Partial<Record<CelestialBodyId, OrbitalElement>> = {
   hubble: { l0: 120.0, n: 5430.0 },
   gps: { l0: 215.0, n: 720.0 },
   commsat: { l0: 305.0, n: 360.985 },
+  jwst: { l0: 255.0, n: 0.9856 },
+  phobos: { l0: 50.0, n: 1128.84 },
+  deimos: { l0: 195.0, n: 285.16 },
+  voyager1: { l0: 66.0, n: 0.002 },
 };
 
 export function toJulianDate(date: Date): number {

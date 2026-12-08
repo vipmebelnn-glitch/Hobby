@@ -113,6 +113,25 @@
           </button>
 
           <button
+            id="btn-planetarium"
+            type="button"
+            class="glass-btn"
+            aria-expanded="false"
+            title="Планетарий: созвездия, викторина, размеры, затмения"
+          >
+            <svg viewBox="0 0 24 24" class="btn-icon" aria-hidden="true">
+              <path
+                d="M12 3l1.9 5.3L19 10l-5.1 1.7L12 17l-1.9-5.3L5 10l5.1-1.7z"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linejoin="round"
+              />
+            </svg>
+            <span id="label-planetarium" class="btn-label">Планетарий</span>
+          </button>
+
+          <button
             id="btn-overview"
             type="button"
             class="glass-btn"
@@ -175,6 +194,8 @@
           <button type="button" class="popover-chip date-preset-btn" data-date="today" id="btn-date-today">Сегодня</button>
           <button type="button" class="popover-chip date-preset-btn" data-date="1969-07-20" id="btn-date-apollo">Аполлон-11 (1969)</button>
           <button type="button" class="popover-chip date-preset-btn" data-date="2040-09-08" id="btn-date-alignment">Парад планет (2040)</button>
+          <button type="button" class="popover-chip date-eclipse-btn" data-eclipse="solar" id="btn-date-solar-eclipse">Солнечное затмение (2026)</button>
+          <button type="button" class="popover-chip date-eclipse-btn" data-eclipse="lunar" id="btn-date-lunar-eclipse">Лунное затмение (2026)</button>
         </div>
         <div id="date-hint" class="popover-hint">Реальные долготы планет по J2000</div>
       </div>
@@ -229,6 +250,56 @@
         <div id="vr-popover-hint" class="popover-hint">
           В VR-шлеме кнопка VR станет активной автоматически. Поддерживается любой WebXR-браузер.
         </div>
+      </div>
+
+      <!-- Planetarium Modes Popover -->
+      <div id="planetarium-popover" class="hud-popover planetarium-popover glass-panel is-hidden" role="dialog" aria-label="Planetarium modes">
+        <div id="planetarium-popover-title" class="popover-title">Режимы планетария</div>
+        <div class="planetarium-list">
+          <button type="button" id="btn-mode-constellations" class="planetarium-item is-active" aria-pressed="true">
+            <span id="label-constellations">Созвездия</span>
+            <span class="planetarium-dot" aria-hidden="true"></span>
+          </button>
+          <button type="button" id="btn-mode-compare" class="planetarium-item" aria-pressed="false">
+            <span id="label-compare">Сравнение размеров</span>
+            <span class="planetarium-dot" aria-hidden="true"></span>
+          </button>
+          <button type="button" id="btn-mode-quiz" class="planetarium-item" aria-pressed="false">
+            <span id="label-quiz">Викторина</span>
+            <span class="planetarium-dot" aria-hidden="true"></span>
+          </button>
+          <button type="button" id="btn-mode-voice-tour" class="planetarium-item" aria-pressed="false">
+            <span id="label-voice-tour">Голосовой гид в экскурсии</span>
+            <span class="planetarium-dot" aria-hidden="true"></span>
+          </button>
+        </div>
+        <div class="popover-presets">
+          <button type="button" id="btn-eclipse-solar" class="popover-chip">Солнечное затмение (2026)</button>
+          <button type="button" id="btn-eclipse-lunar" class="popover-chip">Лунное затмение (2026)</button>
+        </div>
+      </div>
+
+      <!-- Space Quiz Banner -->
+      <div id="quiz-banner" class="quiz-banner glass-panel is-hidden" role="status">
+        <div class="quiz-header">
+          <span id="quiz-title" class="quiz-title">Найди объект!</span>
+          <div class="quiz-meta">
+            <span id="quiz-score" class="quiz-score">1/10 · ★ 0</span>
+            <button id="btn-quiz-close" type="button" class="hint-close" aria-label="Close">×</button>
+          </div>
+        </div>
+        <div id="quiz-prompt" class="quiz-prompt"></div>
+        <div id="quiz-feedback" class="quiz-feedback is-hidden"></div>
+        <div class="quiz-actions">
+          <button id="btn-quiz-hint" type="button" class="popover-chip">Подсказка</button>
+          <button id="btn-quiz-next" type="button" class="popover-chip">Дальше →</button>
+        </div>
+      </div>
+
+      <!-- Size Comparison Mode Banner -->
+      <div id="compare-banner" class="compare-banner glass-pill is-hidden">
+        <span id="compare-banner-text">Линейка реальных диаметров (Солнце и планеты)</span>
+        <button id="btn-compare-exit" type="button" class="popover-chip">Обычные орбиты</button>
       </div>
 
       <!-- Subtle Hint Pill -->

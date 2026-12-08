@@ -718,6 +718,134 @@ export const PLANET_DETAILS: Record<CelestialBodyId, CelestialBodyDetails> = {
       },
     ],
   },
+  jwst: {
+    overview: {
+      ru: 'Космический телескоп «Джеймс Уэбб» (JWST) был запущен 25 декабря 2021 года и работает в точке Лагранжа L2 в 1,5 млн км от Земли. Он видит Вселенную в инфракрасном диапазоне, заглядывая сквозь плотные пылевые туманности к самым первым звёздам и галактикам.',
+      en: 'Launched on December 25, 2021 to the Sun–Earth L2 point 1.5 million km away, the James Webb Space Telescope observes the cosmos in infrared light, peering through dust clouds to witness the first stars and galaxies.',
+    },
+    atmosphere: {
+      ru: 'Пятислойный ромбовидный экран из каптона с алюминиевым и кремниевым напылением всегда отвёрнут от Солнца, Земли и Луны одновременно. Он ослабляет солнечный жар более чем в миллион раз, позволяя работать пассивному криогенному охлаждению.',
+      en: 'A five-layer diamond Kapton sunshield faces the Sun, Earth, and Moon simultaneously, attenuating solar heat by over a million times so instruments stay ultra-cold.',
+    },
+    structure: {
+      ru: 'Главное зеркало диаметром 6,5 м сложено из 18 лёгких шестиугольных бериллиевых сегментов, покрытых микронным слоем чистого золота (~48 г на всё зеркало). Каждый сегмент наводится с точностью до 10 нанометров!',
+      en: 'Its 6.5-meter primary mirror comprises 18 lightweight hexagonal beryllium segments coated in microscopically thin gold, each actuated to 10-nanometer precision.',
+    },
+    exploration: {
+      ru: 'JWST передал снимки столпов творения, зафиксировал древнейшие галактики возрастом 300 млн лет после Большого взрыва и впервые детально проанализировал химический состав атмосфер экзопланет системы TRAPPIST-1 и других далёких миров.',
+      en: 'Webb has captured the earliest known galaxies just ~300 million years after the Big Bang, revealed stellar nurseries inside dust pillars, and analyzed exoplanet atmospheres for water, CO₂, and methane.',
+    },
+    facts: [
+      {
+        ru: 'Всё золотое покрытие гигантского 6,5-метрового зеркала весит всего около 48 граммов — примерно как небольшой мячик для гольфа.',
+        en: 'All of the pure gold coating the entire 25 m² mirror weighs only ~48 grams — roughly the mass of a golf ball.',
+      },
+      {
+        ru: 'Телескоп летел в сложенном виде внутри обтекателя ракеты Ariane 5 и успешно выполнил более 300 сложных операций автоматического раскрытия в космосе.',
+        en: 'Folded origami-style inside an Ariane 5 fairing, JWST executed over 300 single-point-of-failure deployments on its journey to L2.',
+      },
+      {
+        ru: 'Инфракрасная камера MIRI охлаждается дополнительным гелиевым криокулером до рекордных -266 °C (всего на 7 градусов выше абсолютного нуля).',
+        en: 'Its mid-infrared instrument MIRI is actively chilled down to just 7 Kelvin (-266 °C) to detect faint thermal glow.',
+      },
+    ],
+  },
+  phobos: {
+    overview: {
+      ru: 'Фобос — внутренний из двух спутников Марса, названный в честь древнегреческого бога страха. Он настолько мал (~27 × 22 × 18 км), что собственной гравитации не хватило, чтобы придать ему шарообразную форму.',
+      en: 'Phobos is the larger, inner moon of Mars, named after the Greek personification of fear. Too small for gravity to pull it round, it resembles a battered asteroid.',
+    },
+    atmosphere: {
+      ru: 'Атмосферы полностью нет. Крупнейшая примета поверхности — кратер Стикни диаметром 9 км (почти половина ширины самого спутника!) и загадочные параллельные борозды, расходящиеся по его экватору.',
+      en: 'Airless and deeply cratered, Phobos is scarred by Stickney — a 9 km impact basin nearly half the moon’s own width — along with mysterious parallel grooves.',
+    },
+    structure: {
+      ru: 'Низкая средняя плотность (~1,88 г/см³) указывает, что Фобос — либо захваченный пористый астероид углеродистого типа, либо «груда обломков», слипшихся после древнего удара по Марсу.',
+      en: 'Its low density (~1.88 g/cm³) suggests Phobos may be a porous rubble-pile asteroid captured long ago or re-accreted debris from an ancient Martian giant impact.',
+    },
+    exploration: {
+      ru: 'Подробно снимался аппаратами Viking, Mars Global Surveyor, Mars Express и камерами марсоходов прямо с поверхности Марса (включая затмения Солнца Фобосом). Японская миссия MMX готовится доставить образцы грунта Фобоса на Землю.',
+      en: 'Imaged closely by Viking, Mars Express, and Mars rovers watching Phobos transit the Sun, Phobos is the target of JAXA’s Martian Moons eXploration (MMX) sample-return mission.',
+    },
+    facts: [
+      {
+        ru: 'Приливные силы Марса приближают орбиту Фобоса примерно на 1,8 метра каждые сто лет — через 30–50 млн лет он либо врежется в планету, либо распадётся в пылевое кольцо вокруг Марса.',
+        en: 'Tidal drag pulls Phobos ~1.8 meters closer to Mars every century; in 30–50 million years it will either crash into Mars or shred into a planetary ring.',
+      },
+      {
+        ru: 'С поверхности Фобоса Марс занимает почти половину видимого неба — он выглядит в 6 400 раз больше по площади, чем полная Луна с Земли!',
+        en: 'From Phobos, Mars looms huge in the sky — spanning ~40° across, over 6,000 times the apparent area of our full Moon.',
+      },
+      {
+        ru: 'Стоя на Фобосе, 40-килограммовый школьник весил бы всего около 23 граммов — легче одного яблока.',
+        en: 'A person weighing 40 kg on Earth would feel a pull of barely 23 grams on Phobos — lighter than a small apple.',
+      },
+    ],
+  },
+  deimos: {
+    overview: {
+      ru: 'Деймос («ужас») — меньший и внешний спутник Марса, открытый Асафом Холлом в августе 1877 года всего за шесть ночей до Фобоса.',
+      en: 'Deimos (“dread”) is the smaller, outer Martian moon, discovered by Asaph Hall in August 1877 just nights before he spotted Phobos.',
+    },
+    atmosphere: {
+      ru: 'Лишён атмосферы и покрыт толстым слоем пушистой тёмной пыли (реголита) толщиной до десятков метров, поэтому выглядит заметно более гладким, чем сильно изрытый Фобос.',
+      en: 'Completely airless and draped in a deep blanket of fine regolith, Deimos looks far smoother than its heavily grooved sibling Phobos.',
+    },
+    structure: {
+      ru: 'Состоит из пористых силикатных пород, богатых углеродом, со слабым альбедо (отражает всего ~7% света). Крупнейшие названные кратеры — Свифт и Вольтер (по ~2–3 км).',
+      en: 'Composed of dark, carbon-rich porous rock reflecting only ~7% of sunlight, its two largest named craters are Swift and Voltaire.',
+    },
+    exploration: {
+      ru: 'Снимался зондами Viking, MRO, Mars Express, а в 2023 году арабский орбитальный аппарат Hope («Аль-Амаль») пролетел всего в 100 км от Деймоса, уточнив его состав.',
+      en: 'Photographed by Viking, Mars Express, and the UAE’s Hope orbiter during a historic 100 km close flyby in 2023.',
+    },
+    facts: [
+      {
+        ru: 'С поверхности Марса Деймос выглядит не как привычная луна, а как очень яркая ослепительная звезда — чуть ярче Венеры на земном небе.',
+        en: 'Seen from Mars’s surface, tiny distant Deimos doesn’t show a wide disk — it shines like an extra-bright star comparable to Venus from Earth.',
+      },
+      {
+        ru: 'Один оборот Деймоса занимает 30,3 часа (чуть дольше марсианских суток), поэтому для наблюдателя на Марсе он «висит» над горизонтом по 2,7 дня подряд.',
+        en: 'Because its 30.3-hour orbit nearly matches Mars’s 24.6-hour rotation, Deimos lingers in the Martian sky for ~2.7 days before setting.',
+      },
+      {
+        ru: 'Площадь всей поверхности Деймоса составляет около 495 км² — меньше территории крупного мегаполиса вроде Москвы или Нью-Йорка.',
+        en: 'Deimos’s entire surface area (~495 km²) is smaller than the city footprint of New York or London.',
+      },
+    ],
+  },
+  voyager1: {
+    overview: {
+      ru: '«Вояджер-1» — автоматический зонд NASA, запущенный 5 сентября 1977 года. После блестящих пролётов Юпитера (1979) и Сатурна (1980) он устремился за пределы Солнечной системы и в августе 2012 года первым в истории вышел в межзвёздное пространство.',
+      en: 'Launched September 5, 1977, Voyager 1 revolutionized our view of Jupiter and Saturn before crossing the heliopause in August 2012 to become the first human spacecraft in interstellar space.',
+    },
+    atmosphere: {
+      ru: 'Зонд летит сквозь разрежённую холодную межзвёздную плазму со скоростью ~17 км/с (около 1,5 миллиона километров каждые сутки!). Для наглядности в 3D-сцене его орбита показана сразу за Плутоном.',
+      en: 'Voyager 1 coasts through thin interstellar plasma at ~17 km/s (~1.5 million km every day). For clear visibility inside our 3D Solar System scale, it is shown just beyond Pluto.',
+    },
+    structure: {
+      ru: 'Аппарат оснащён 3,7-метровой белой параболической антенной для связи с Землёй, десятью отсеками электроники, тремя плутониевыми радиоизотопными генераторами (РИТЭГ) и 13-метровой магнитометрической фермой. На боку закреплена знаменитая Золотая пластинка.',
+      en: 'Built around a 3.7 m parabolic dish, decagonal electronics bus, three plutonium RTG power canisters, and a 13 m magnetometer boom, Voyager 1 famously carries the Voyager Golden Record on its flank.',
+    },
+    exploration: {
+      ru: 'Передал первые детальные снимки вулканов Ио, колец Сатурна и знаменитую фотографию «Бледная голубая точка» (Pale Blue Dot, 1990), сняв Землю с расстояния 6 млрд км как крошечную пылинку размером меньше пикселя.',
+      en: 'Captured humanity’s first close-ups of Io’s active volcanoes, Saturn’s rings, and the iconic 1990 “Pale Blue Dot” portrait of Earth from 6 billion km away.',
+    },
+    facts: [
+      {
+        ru: 'На позолоченной медной пластинке Voyager Golden Record записаны приветствия на 55 языках, музыка Баха, Бетховена, Чака Берри, звуки китов, грома и инструкция, как найти Солнце по 14 пульсарам.',
+        en: 'The gold-plated copper Golden Record encodes greetings in 55 languages, Bach and Chuck Berry music, ocean waves, whale songs, and a pulsar map locating Earth.',
+      },
+      {
+        ru: 'Даже при гигантской скорости 61 000 км/ч «Вояджеру-1» понадобится около 40 000 лет, чтобы пролететь рядом с ближайшей звездой по пути (Глизе 445).',
+        en: 'Even hurtling at 61,000 km/h, Voyager 1 will need roughly 40,000 years just to pass within 1.6 light-years of another star (Gliese 445).',
+      },
+      {
+        ru: 'Компьютер зонда имеет около 69 килобайт памяти — в сотни тысяч раз меньше, чем в самом простом современном смартфоне, но инженеры продолжают чинить и обновлять его на расстоянии 25 млрд км!',
+        en: 'Its flight computers run on barely 69 kilobytes of memory — far less than a modern smartwatch — yet engineers still successfully patch and operate it from 25 billion km away.',
+      },
+    ],
+  },
 };
 
 export function getBodyDetails(id: CelestialBodyId): CelestialBodyDetails {

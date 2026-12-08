@@ -16,6 +16,11 @@ export interface HudCallbacks {
   onToggleLabels: () => boolean;
   onToggleTour: () => boolean;
   onOverview: () => void;
+  onToggleConstellations: () => boolean;
+  onToggleCompare: () => boolean;
+  onToggleQuiz: () => boolean;
+  onToggleVoiceTour: () => boolean;
+  onTriggerEclipse: (type: 'solar' | 'lunar') => void;
   onToggleSound: () => Promise<boolean>;
   onVolumeChange: (volume: number) => void;
   onUseDefaultAudio: () => Promise<string>;
@@ -88,6 +93,25 @@ export class HudController {
   private readonly labelLabelsEl = document.getElementById('label-labels')!;
   private readonly overviewBtn = document.getElementById('btn-overview') as HTMLButtonElement;
   private readonly labelOverviewEl = document.getElementById('label-overview')!;
+  private readonly planetariumBtn = document.getElementById('btn-planetarium') as HTMLButtonElement;
+  private readonly labelPlanetariumEl = document.getElementById('label-planetarium')!;
+  private readonly planetariumPopover = document.getElementById('planetarium-popover')!;
+  private readonly planetariumPopoverTitleEl = document.getElementById('planetarium-popover-title')!;
+  private readonly constellationsBtn = document.getElementById('btn-mode-constellations') as HTMLButtonElement;
+  private readonly labelConstellationsEl = document.getElementById('label-constellations')!;
+  private readonly compareBtn = document.getElementById('btn-mode-compare') as HTMLButtonElement;
+  private readonly labelCompareEl = document.getElementById('label-compare')!;
+  private readonly quizBtn = document.getElementById('btn-mode-quiz') as HTMLButtonElement;
+  private readonly labelQuizEl = document.getElementById('label-quiz')!;
+  private readonly voiceTourBtn = document.getElementById('btn-mode-voice-tour') as HTMLButtonElement;
+  private readonly labelVoiceTourEl = document.getElementById('label-voice-tour')!;
+  private readonly solarEclipseBtn = document.getElementById('btn-eclipse-solar') as HTMLButtonElement;
+  private readonly lunarEclipseBtn = document.getElementById('btn-eclipse-lunar') as HTMLButtonElement;
+  private readonly dateSolarEclipseBtn = document.getElementById('btn-date-solar-eclipse') as HTMLButtonElement;
+  private readonly dateLunarEclipseBtn = document.getElementById('btn-date-lunar-eclipse') as HTMLButtonElement;
+  private readonly compareBannerEl = document.getElementById('compare-banner')!;
+  private readonly compareBannerTextEl = document.getElementById('compare-banner-text')!;
+  private readonly compareExitBtn = document.getElementById('btn-compare-exit') as HTMLButtonElement;
   private readonly vrBtn = document.getElementById('btn-vr') as HTMLButtonElement;
   private readonly vrPopover = document.getElementById('vr-popover')!;
   private readonly vrPopoverTitleEl = document.getElementById('vr-popover-title')!;
@@ -203,6 +227,48 @@ export class HudController {
       this.callbacks.onOverview();
     });
 
+    this.planetariumBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = this.planetariumPopover.classList.contains('is-hidden');
+      this.closePopovers();
+      if (willOpen) {
+        this.planetariumPopover.classList.remove('is-hidden');
+        this.planetariumBtn.setAttribute('aria-expanded', 'true');
+      }
+    });
+
+    this.constellationsBtn.addEventListener('click', () => {
+      this.setConstellationsUI(this.callbacks.onToggleConstellations());
+    });
+
+    this.compareBtn.addEventListener('click', () => {
+      this.setCompareUI(this.callbacks.onToggleCompare());
+      this.closePopovers();
+    });
+
+    this.compareExitBtn.addEventListener('click', () => {
+      this.setCompareUI(this.callbacks.onToggleCompare());
+    });
+
+    this.quizBtn.addEventListener('click', () => {
+      this.setQuizUI(this.callbacks.onToggleQuiz());
+      this.closePopovers();
+    });
+
+    this.voiceTourBtn.addEventListener('click', () => {
+      this.setVoiceTourUI(this.callbacks.onToggleVoiceTour());
+    });
+
+    this.solarEclipseBtn.addEventListener('click', () => {
+      this.closePopovers();
+      this.callbacks.onTriggerEclipse('solar');
+    });
+
+    this.lunarEclipseBtn.addEventListener('click', () => {
+      this.closePopovers();
+      this.callbacks.onTriggerEclipse('lunar');
+    });
+
     this.soundBtn.addEventListener('click', async () => {
       const playing = await this.callbacks.onToggleSound();
       this.setSoundUI(playing);
@@ -268,6 +334,12 @@ export class HudController {
 
     for (const btn of this.datePresetBtns) {
       btn.addEventListener('click', () => {
+        const eclipseType = btn.dataset.eclipse as 'solar' | 'lunar' | undefined;
+        if (eclipseType) {
+          this.closePopovers();
+          this.callbacks.onTriggerEclipse(eclipseType);
+          return;
+        }
         const val = btn.dataset.date;
         if (!val) return;
         const targetDate = val === 'today' ? new Date() : new Date(`${val}T12:00:00Z`);
@@ -337,9 +409,10 @@ export class HudController {
 
     const insideDate = this.datePopover.contains(target) || this.dateBtn.contains(target);
     const insideAudio = this.audioPopover.contains(target) || this.audioMenuBtn.contains(target);
+    const insidePlanetarium = this.planetariumPopover.contains(target) || this.planetariumBtn.contains(target);
     const insideVr = this.vrPopover.contains(target) || this.vrBtn.contains(target);
 
-    if (!insideDate && !insideAudio && !insideVr) {
+    if (!insideDate && !insideAudio && !insidePlanetarium && !insideVr) {
       this.closePopovers();
     }
   };
@@ -347,9 +420,11 @@ export class HudController {
   closePopovers(): void {
     this.datePopover.classList.add('is-hidden');
     this.audioPopover.classList.add('is-hidden');
+    this.planetariumPopover.classList.add('is-hidden');
     this.vrPopover.classList.add('is-hidden');
     this.dateBtn.setAttribute('aria-expanded', 'false');
     this.audioMenuBtn.setAttribute('aria-expanded', 'false');
+    this.planetariumBtn.setAttribute('aria-expanded', 'false');
     this.vrBtn.setAttribute('aria-expanded', 'false');
   }
 
@@ -377,6 +452,15 @@ export class HudController {
         this.setLabelsUI(active);
         break;
       }
+      case 'KeyC':
+        this.setConstellationsUI(this.callbacks.onToggleConstellations());
+        break;
+      case 'KeyS':
+        this.setCompareUI(this.callbacks.onToggleCompare());
+        break;
+      case 'KeyQ':
+        this.setQuizUI(this.callbacks.onToggleQuiz());
+        break;
       case 'KeyM':
         void this.callbacks.onToggleSound().then((playing) => this.setSoundUI(playing));
         break;
@@ -473,6 +557,27 @@ export class HudController {
   setLabelsUI(active: boolean): void {
     this.labelsBtn.classList.toggle('is-active', active);
     this.labelsBtn.setAttribute('aria-pressed', String(active));
+  }
+
+  setConstellationsUI(active: boolean): void {
+    this.constellationsBtn.classList.toggle('is-active', active);
+    this.constellationsBtn.setAttribute('aria-pressed', String(active));
+  }
+
+  setCompareUI(active: boolean): void {
+    this.compareBtn.classList.toggle('is-active', active);
+    this.compareBtn.setAttribute('aria-pressed', String(active));
+    this.compareBannerEl.classList.toggle('is-hidden', !active);
+  }
+
+  setQuizUI(active: boolean): void {
+    this.quizBtn.classList.toggle('is-active', active);
+    this.quizBtn.setAttribute('aria-pressed', String(active));
+  }
+
+  setVoiceTourUI(active: boolean): void {
+    this.voiceTourBtn.classList.toggle('is-active', active);
+    this.voiceTourBtn.setAttribute('aria-pressed', String(active));
   }
 
   setTourProgress(progress0to1: number): void {
@@ -603,6 +708,23 @@ export class HudController {
     this.labelsBtn.title = `${t('labels', locale)} (L)`;
     this.labelOverviewEl.textContent = t('overview', locale);
     this.overviewBtn.title = `${t('overview', locale)} (Esc)`;
+
+    this.labelPlanetariumEl.textContent = t('planetarium', locale);
+    this.planetariumBtn.title = t('planetariumTitle', locale);
+    this.planetariumPopoverTitleEl.textContent = t('planetariumTitle', locale);
+    this.labelConstellationsEl.textContent = t('constellations', locale);
+    this.constellationsBtn.title = `${t('constellations', locale)} (C)`;
+    this.labelCompareEl.textContent = t('compareSizes', locale);
+    this.compareBtn.title = `${t('compareSizes', locale)} (S)`;
+    this.labelQuizEl.textContent = t('quiz', locale);
+    this.quizBtn.title = `${t('quiz', locale)} (Q)`;
+    this.labelVoiceTourEl.textContent = t('voiceAutoTour', locale);
+    this.solarEclipseBtn.textContent = `🌑 ${t('solarEclipse', locale)}`;
+    this.lunarEclipseBtn.textContent = `🌕 ${t('lunarEclipse', locale)}`;
+    this.dateSolarEclipseBtn.textContent = t('solarEclipse', locale);
+    this.dateLunarEclipseBtn.textContent = t('lunarEclipse', locale);
+    this.compareBannerTextEl.textContent = t('compareBanner', locale);
+    this.compareExitBtn.textContent = t('compareExit', locale);
     this.updateVrButtonTitle(locale);
     this.vrPopoverTitleEl.textContent = t('vrPopoverTitle', locale);
     this.vrPopoverTextEl.textContent = t('vrUnavailableMessage', locale);

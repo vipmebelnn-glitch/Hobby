@@ -16,6 +16,7 @@ export class CosmicAmbient {
   private isCustomTrack = false;
   private playing = false;
   private volume = 0.68;
+  private ducked = false;
   private fadeRafId = 0;
 
   constructor() {
@@ -66,7 +67,17 @@ export class CosmicAmbient {
         throw err;
       }
     }
-    this.fadeVolumeTo(this.volume, 1600);
+    this.fadeVolumeTo(this.getEffectiveVolume(), 1600);
+  }
+
+  private getEffectiveVolume(): number {
+    return this.volume * (this.ducked ? 0.3 : 1.0);
+  }
+
+  setDucking(ducked: boolean): void {
+    this.ducked = ducked;
+    if (!this.playing) return;
+    this.fadeVolumeTo(this.getEffectiveVolume(), 320);
   }
 
   async tryAutoStart(): Promise<boolean> {
@@ -100,7 +111,7 @@ export class CosmicAmbient {
     this.volume = Math.min(1, Math.max(0, value));
     if (!this.playing) return;
     this.cancelFade();
-    this.audio.volume = this.volume;
+    this.audio.volume = this.getEffectiveVolume();
   }
 
   getVolume(): number {

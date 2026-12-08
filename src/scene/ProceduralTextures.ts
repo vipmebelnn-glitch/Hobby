@@ -164,6 +164,22 @@ export function createProceduralBodyTexture(kind: ProceduralBodyKind): THREE.Can
           const heartFactor = smoothstep(1 - heartDist / 0.42);
           rgb = mixRgb(rgb, [244, 236, 224], heartFactor * 0.92);
         }
+      } else if (kind === 'phobos') {
+        const rocky = fbm3D(nx * 4.8, ny * 4.8, nz * 4.8, 353);
+        const craters = valueNoise3D(nx * 14, ny * 14, nz * 14, 379);
+        const grooves = Math.abs(Math.sin(lat * 9 + rocky * 2.1));
+        rgb = mixRgb([76, 65, 58], [136, 120, 108], rocky);
+        rgb = mixRgb(rgb, [62, 54, 48], (1 - grooves) * 0.25);
+        if (craters > 0.78) {
+          rgb = mixRgb(rgb, [164, 150, 138], (craters - 0.78) * 3.8);
+        }
+      } else if (kind === 'deimos') {
+        const dust = fbm3D(nx * 3.6, ny * 3.6, nz * 3.6, 401);
+        const subtle = valueNoise3D(nx * 11, ny * 11, nz * 11, 419);
+        rgb = mixRgb([106, 94, 84], [156, 140, 125], dust);
+        if (subtle > 0.83) {
+          rgb = mixRgb(rgb, [186, 174, 160], (subtle - 0.83) * 3.2);
+        }
       }
 
       const idx = (py * width + px) * 4;

@@ -278,6 +278,20 @@ export function createPlanetInstance(
   } else {
     const segments = data.visualRadius >= 2.0 ? 64 : 48;
     const sphereGeo = new THREE.SphereGeometry(data.visualRadius, segments, segments);
+    if (data.id === 'phobos' || data.id === 'deimos') {
+      const pos = sphereGeo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const vx = pos.getX(i);
+        const vy = pos.getY(i);
+        const vz = pos.getZ(i);
+        const bulge =
+          1 +
+          0.16 * Math.sin(vx * 24 + vy * 17) +
+          0.12 * Math.cos(vz * 21 - vx * 14);
+        pos.setXYZ(i, vx * bulge * 1.24, vy * bulge * 0.84, vz * bulge * 0.96);
+      }
+      sphereGeo.computeVertexNormals();
+    }
     const mainTex = data.proceduralKind
       ? createProceduralBodyTexture(data.proceduralKind)
       : loader.load(resolveTexturePath(data.texture, data.hdTexture, quality), {
@@ -416,11 +430,15 @@ export function createPlanetInstance(
 
   // Generous invisible touch/click target for smaller bodies without overlapping siblings
   let hitRadius = Math.max(data.visualRadius * 1.45, 2.2);
-  if (data.isArtificial) hitRadius = Math.max(data.visualRadius * 2.2, 0.24);
+  if (data.id === 'voyager1') hitRadius = 1.6;
+  else if (data.isArtificial) hitRadius = Math.max(data.visualRadius * 2.2, 0.24);
+  else if (data.id === 'phobos') hitRadius = 0.34;
+  else if (data.id === 'deimos') hitRadius = 0.28;
   else if (data.id === 'moon') hitRadius = 0.95;
   else if (data.id === 'io' || data.id === 'europa' || data.id === 'ganymede' || data.id === 'callisto') {
     hitRadius = 0.55;
   } else if (data.id === 'titan') hitRadius = 0.95;
+  else if (data.id === 'mars') hitRadius = 1.55;
   else if (data.id === 'earth') hitRadius = 1.72;
   else if (data.id === 'pluto') hitRadius = 1.8;
 

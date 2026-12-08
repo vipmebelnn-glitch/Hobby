@@ -21,11 +21,23 @@ export type CelestialBodyId =
   | 'hubble'
   | 'gps'
   | 'commsat'
+  | 'jwst'
+  | 'phobos'
+  | 'deimos'
+  | 'voyager1'
   | 'halley'
   | 'halebopp';
 
-export type ProceduralBodyKind = 'io' | 'europa' | 'ganymede' | 'callisto' | 'titan' | 'pluto';
-export type SpacecraftKind = 'iss' | 'hubble' | 'gps' | 'commsat';
+export type ProceduralBodyKind =
+  | 'io'
+  | 'europa'
+  | 'ganymede'
+  | 'callisto'
+  | 'titan'
+  | 'pluto'
+  | 'phobos'
+  | 'deimos';
+export type SpacecraftKind = 'iss' | 'hubble' | 'gps' | 'commsat' | 'jwst' | 'voyager1';
 export type TextureQuality = '4k' | '2k';
 
 export const MILKY_WAY_TEXTURES: Record<TextureQuality, string> = {
@@ -55,11 +67,13 @@ export interface RingConfig {
 
 export interface CelestialBodyData {
   id: CelestialBodyId;
-  parentId?: 'earth' | 'jupiter' | 'saturn';
+  parentId?: 'earth' | 'mars' | 'jupiter' | 'saturn';
   isStar?: boolean;
   isArtificial?: boolean;
   isComet?: boolean;
   hideLabel?: boolean;
+  surfaceGravityG?: number;
+  orbitalPeriodYears?: number;
   name: LocalizedText;
   type: LocalizedText;
   description: LocalizedText;
@@ -115,6 +129,7 @@ export const PRIMARY_STRIP_IDS: CelestialBodyId[] = [
   'uranus',
   'neptune',
   'pluto',
+  'voyager1',
   'halley',
   'halebopp',
 ];
@@ -142,6 +157,7 @@ export const SOLAR_SYSTEM_BODIES: CelestialBodyData[] = [
       moons: { ru: '8 планет', en: '8 planets' },
     },
     visualRadius: 6.5,
+    surfaceGravityG: 27.9,
     orbitRadius: 0,
     orbitSpeed: 0,
     rotationSpeed: 0.08,
@@ -174,6 +190,8 @@ export const SOLAR_SYSTEM_BODIES: CelestialBodyData[] = [
       moons: { ru: '0', en: '0' },
     },
     visualRadius: 0.9,
+    surfaceGravityG: 0.378,
+    orbitalPeriodYears: 0.2408,
     orbitRadius: 13.0,
     orbitSpeed: 1.6,
     rotationSpeed: 0.12,
@@ -206,6 +224,8 @@ export const SOLAR_SYSTEM_BODIES: CelestialBodyData[] = [
       moons: { ru: '0', en: '0' },
     },
     visualRadius: 1.55,
+    surfaceGravityG: 0.907,
+    orbitalPeriodYears: 0.6152,
     orbitRadius: 19.0,
     orbitSpeed: 1.18,
     rotationSpeed: -0.05,
@@ -241,6 +261,8 @@ export const SOLAR_SYSTEM_BODIES: CelestialBodyData[] = [
       moons: { ru: '1 (Луна)', en: '1 (Moon)' },
     },
     visualRadius: 1.65,
+    surfaceGravityG: 1.0,
+    orbitalPeriodYears: 1.0,
     orbitRadius: 26.5,
     orbitSpeed: 1.0,
     rotationSpeed: 0.85,
@@ -281,6 +303,8 @@ export const SOLAR_SYSTEM_BODIES: CelestialBodyData[] = [
       moons: { ru: '—', en: '—' },
     },
     visualRadius: 0.45,
+    surfaceGravityG: 0.165,
+    orbitalPeriodYears: 1.0,
     orbitRadius: 3.6,
     orbitSpeed: 5.5,
     rotationSpeed: 0.25,
@@ -433,6 +457,41 @@ export const SOLAR_SYSTEM_BODIES: CelestialBodyData[] = [
     texture: '',
   },
   {
+    id: 'jwst',
+    parentId: 'earth',
+    isArtificial: true,
+    hideLabel: true,
+    spacecraftKind: 'jwst',
+    name: { ru: 'Телескоп «Джеймс Уэбб»', en: 'James Webb (JWST)' },
+    type: { ru: 'Инфракрасная обсерватория', en: 'Infrared Space Telescope' },
+    description: {
+      ru: 'Крупнейший космический телескоп человечества с 6,5-метровым золотым составным зеркалом из 18 бериллиевых шестиугольников и пятислойным тепловым экраном размером с теннисный корт.',
+      en: 'Humanity’s premier infrared observatory, featuring an iconic 6.5-meter gold-coated hexagonal segmented mirror and a five-layer tennis-court-sized sunshield.',
+    },
+    fact: {
+      ru: 'Чтобы инфракрасные детекторы не «ослепли» от собственного тепла, экран держит солнечную сторону при +85 °C, а зеркало на теневой стороне — при -233 °C.',
+      en: 'JWST’s five-layer sunshield keeps its sunlit side near +85 °C while chilling the golden mirror to a frigid -233 °C on the dark side.',
+    },
+    stats: {
+      diameter: { ru: '6,5 м зеркало · 20×14 м', en: '6.5 m mirror · 20×14 m' },
+      distance: { ru: '1,5 млн км (точка L2)', en: '1.5M km (Sun–Earth L2)' },
+      orbitalPeriod: { ru: '1 год (вокруг L2)', en: '1 year (halo at L2)' },
+      rotationPeriod: { ru: '~108 000 км/ч с Землёй', en: '~108,000 km/h w/ Earth' },
+      temperature: { ru: '6,16 тонны', en: '6.16 metric tons' },
+      moons: { ru: '2021 г. · Точка L2', en: '2021 · L2 Orbit' },
+    },
+    visualRadius: 0.14,
+    orbitRadius: 4.35,
+    orbitSpeed: 4.6,
+    rotationSpeed: 0,
+    axialTiltDeg: 0,
+    orbitInclinationDeg: 6.0,
+    initialAngle: 4.4,
+    accentColor: '#facc15',
+    fallbackColor: '#eab308',
+    texture: '',
+  },
+  {
     id: 'mars',
     name: { ru: 'Марс', en: 'Mars' },
     type: { ru: 'Каменная планета', en: 'Terrestrial Planet' },
@@ -453,6 +512,8 @@ export const SOLAR_SYSTEM_BODIES: CelestialBodyData[] = [
       moons: { ru: '2 (Фобос и Деймос)', en: '2 (Phobos & Deimos)' },
     },
     visualRadius: 1.2,
+    surfaceGravityG: 0.377,
+    orbitalPeriodYears: 1.8808,
     orbitRadius: 35.0,
     orbitSpeed: 0.8,
     rotationSpeed: 0.82,
@@ -464,6 +525,76 @@ export const SOLAR_SYSTEM_BODIES: CelestialBodyData[] = [
     texture: 'textures/2k_mars.jpg',
     hdTexture: 'textures/hd/4k_mars.jpg',
     atmosphereColor: '#d97b54',
+  },
+  {
+    id: 'phobos',
+    parentId: 'mars',
+    name: { ru: 'Фобос', en: 'Phobos' },
+    type: { ru: 'Спутник Марса', en: 'Moon of Mars' },
+    description: {
+      ru: 'Крупнейший и ближайший к Марсу из двух его крошечных спутников. Неправильный картофелеобразный камень с огромным кратером Стикни, мчащийся вокруг планеты быстрее её собственного вращения.',
+      en: 'The larger and closer of Mars’s two tiny moons — an irregular cratered world dominated by Stickney Crater, orbiting faster than Mars rotates.',
+    },
+    fact: {
+      ru: 'Фобос совершает оборот вокруг Марса всего за 7 ч 39 мин, поэтому на марсианском небе он всходит на западе и заходит на востоке 2–3 раза в сутки!',
+      en: 'Phobos orbits Mars in just 7h 39m, causing it to rise in the west and set in the east twice each Martian day.',
+    },
+    stats: {
+      diameter: { ru: '27 × 22 × 18 км', en: '27 × 22 × 18 km' },
+      distance: { ru: '9 376 км от Марса', en: '9,376 km from Mars' },
+      orbitalPeriod: { ru: '7 ч 39 мин', en: '7h 39m' },
+      rotationPeriod: { ru: '7 ч 39 мин (синхр.)', en: '7h 39m (locked)' },
+      temperature: { ru: 'от -112 до -4 °C', en: '-112 to -4 °C' },
+      moons: { ru: '—', en: '—' },
+    },
+    visualRadius: 0.14,
+    surfaceGravityG: 0.00058,
+    orbitalPeriodYears: 1.8808,
+    orbitRadius: 1.95,
+    orbitSpeed: 10.5,
+    rotationSpeed: 0.4,
+    axialTiltDeg: 0,
+    orbitInclinationDeg: 1.1,
+    initialAngle: 0.9,
+    accentColor: '#b59d8a',
+    fallbackColor: '#7c6b5f',
+    texture: '',
+    proceduralKind: 'phobos',
+  },
+  {
+    id: 'deimos',
+    parentId: 'mars',
+    name: { ru: 'Деймос', en: 'Deimos' },
+    type: { ru: 'Спутник Марса', en: 'Moon of Mars' },
+    description: {
+      ru: 'Внешний и меньший спутник Марса размером около 15 × 12 км. Его поверхность сглажена толстым слоем мелкого реголита, заполнившим древние кратеры.',
+      en: 'Mars’s smaller outer moon, roughly 15 × 12 km wide. Its lumpy dark surface is blanketed in fine regolith that softens ancient craters.',
+    },
+    fact: {
+      ru: 'Гравитация на Деймосе настолько ничтожна, что оттолкнувшись ногами на велосипеде или даже с разбега, можно улететь в космос.',
+      en: 'Escape velocity on Deimos is only about 20 km/h — low enough that a strong jump from a ramp could launch you off into space.',
+    },
+    stats: {
+      diameter: { ru: '15 × 12 × 10 км', en: '15 × 12 × 10 km' },
+      distance: { ru: '23 463 км от Марса', en: '23,463 km from Mars' },
+      orbitalPeriod: { ru: '30 ч 18 мин', en: '30h 18m' },
+      rotationPeriod: { ru: '30 ч 18 мин (синхр.)', en: '30h 18m (locked)' },
+      temperature: { ru: '-40 °C (средняя)', en: '-40 °C (average)' },
+      moons: { ru: '—', en: '—' },
+    },
+    visualRadius: 0.1,
+    surfaceGravityG: 0.00031,
+    orbitalPeriodYears: 1.8808,
+    orbitRadius: 2.65,
+    orbitSpeed: 6.2,
+    rotationSpeed: 0.3,
+    axialTiltDeg: 0,
+    orbitInclinationDeg: 1.8,
+    initialAngle: 3.4,
+    accentColor: '#c4b2a1',
+    fallbackColor: '#8d7d6e',
+    texture: '',
+    proceduralKind: 'deimos',
   },
   {
     id: 'jupiter',
@@ -486,6 +617,8 @@ export const SOLAR_SYSTEM_BODIES: CelestialBodyData[] = [
       moons: { ru: '95 подтверждённых', en: '95 confirmed' },
     },
     visualRadius: 4.1,
+    surfaceGravityG: 2.528,
+    orbitalPeriodYears: 11.862,
     orbitRadius: 58.0,
     orbitSpeed: 0.43,
     rotationSpeed: 1.6,
@@ -519,6 +652,8 @@ export const SOLAR_SYSTEM_BODIES: CelestialBodyData[] = [
       moons: { ru: '—', en: '—' },
     },
     visualRadius: 0.36,
+    surfaceGravityG: 0.183,
+    orbitalPeriodYears: 11.862,
     orbitRadius: 5.5,
     orbitSpeed: 7.2,
     rotationSpeed: 0.4,
@@ -552,6 +687,8 @@ export const SOLAR_SYSTEM_BODIES: CelestialBodyData[] = [
       moons: { ru: '—', en: '—' },
     },
     visualRadius: 0.32,
+    surfaceGravityG: 0.134,
+    orbitalPeriodYears: 11.862,
     orbitRadius: 6.7,
     orbitSpeed: 5.0,
     rotationSpeed: 0.35,
@@ -585,6 +722,8 @@ export const SOLAR_SYSTEM_BODIES: CelestialBodyData[] = [
       moons: { ru: '—', en: '—' },
     },
     visualRadius: 0.48,
+    surfaceGravityG: 0.146,
+    orbitalPeriodYears: 11.862,
     orbitRadius: 8.1,
     orbitSpeed: 3.5,
     rotationSpeed: 0.3,
@@ -618,6 +757,8 @@ export const SOLAR_SYSTEM_BODIES: CelestialBodyData[] = [
       moons: { ru: '—', en: '—' },
     },
     visualRadius: 0.44,
+    surfaceGravityG: 0.126,
+    orbitalPeriodYears: 11.862,
     orbitRadius: 9.6,
     orbitSpeed: 2.3,
     rotationSpeed: 0.25,
@@ -650,6 +791,8 @@ export const SOLAR_SYSTEM_BODIES: CelestialBodyData[] = [
       moons: { ru: '146 подтверждённых', en: '146 confirmed' },
     },
     visualRadius: 3.45,
+    surfaceGravityG: 1.065,
+    orbitalPeriodYears: 29.457,
     orbitRadius: 80.0,
     orbitSpeed: 0.32,
     rotationSpeed: 1.45,
@@ -690,6 +833,8 @@ export const SOLAR_SYSTEM_BODIES: CelestialBodyData[] = [
       moons: { ru: '—', en: '—' },
     },
     visualRadius: 0.48,
+    surfaceGravityG: 0.138,
+    orbitalPeriodYears: 29.457,
     orbitRadius: 10.4,
     orbitSpeed: 2.8,
     rotationSpeed: 0.22,
@@ -723,6 +868,8 @@ export const SOLAR_SYSTEM_BODIES: CelestialBodyData[] = [
       moons: { ru: '28 подтверждённых', en: '28 confirmed' },
     },
     visualRadius: 2.3,
+    surfaceGravityG: 0.886,
+    orbitalPeriodYears: 84.02,
     orbitRadius: 98.0,
     orbitSpeed: 0.22,
     rotationSpeed: -1.1,
@@ -760,6 +907,8 @@ export const SOLAR_SYSTEM_BODIES: CelestialBodyData[] = [
       moons: { ru: '16 подтверждённых', en: '16 confirmed' },
     },
     visualRadius: 2.2,
+    surfaceGravityG: 1.137,
+    orbitalPeriodYears: 164.8,
     orbitRadius: 112.0,
     orbitSpeed: 0.17,
     rotationSpeed: 1.15,
@@ -792,6 +941,8 @@ export const SOLAR_SYSTEM_BODIES: CelestialBodyData[] = [
       moons: { ru: '5 (Харон и др.)', en: '5 (Charon & others)' },
     },
     visualRadius: 0.72,
+    surfaceGravityG: 0.063,
+    orbitalPeriodYears: 247.9,
     orbitRadius: 126.0,
     orbitSpeed: 0.11,
     rotationSpeed: -0.18,
@@ -802,6 +953,40 @@ export const SOLAR_SYSTEM_BODIES: CelestialBodyData[] = [
     fallbackColor: '#b59f8c',
     texture: '',
     proceduralKind: 'pluto',
+  },
+  {
+    id: 'voyager1',
+    isArtificial: true,
+    hideLabel: false,
+    spacecraftKind: 'voyager1',
+    name: { ru: 'Вояджер-1', en: 'Voyager 1' },
+    type: { ru: 'Межзвёздный зонд', en: 'Interstellar Probe' },
+    description: {
+      ru: 'Самый далёкий рукотворный объект в истории человечества, вышедший за пределы гелиосферы в межзвёздное пространство. Несёт на борту позолоченную пластинку со звуками и снимками Земли.',
+      en: 'Humanity’s farthest spacecraft, cruising through interstellar space beyond the Sun’s heliopause while carrying the Golden Record with sounds and images of Earth.',
+    },
+    fact: {
+      ru: 'Радиосигнал от «Вояджера-1» со скоростью света летит до Земли более 22 часов в одну сторону — он уже дальше от Солнца в 166 раз, чем Земля.',
+      en: 'At roughly 166 astronomical units away, Voyager 1’s radio signals take over 22 hours at light speed to reach Earth.',
+    },
+    stats: {
+      diameter: { ru: '3,7 м тарелка · 13 м штанга', en: '3.7 m dish · 13 m boom' },
+      distance: { ru: '~25 млрд км (~166 а.е.)', en: '~25B km (~166 AU)' },
+      orbitalPeriod: { ru: 'Межзвёздный курс', en: 'Interstellar Escape' },
+      rotationPeriod: { ru: '61 000 км/ч (17 км/с)', en: '61,000 km/h (17 km/s)' },
+      temperature: { ru: '722 кг (старт)', en: '722 kg (dry)' },
+      moons: { ru: '1977 г. · Работает', en: '1977 · Active' },
+    },
+    visualRadius: 0.55,
+    orbitRadius: 138.0,
+    orbitSpeed: 0.08,
+    rotationSpeed: 0,
+    axialTiltDeg: 0,
+    orbitInclinationDeg: 35.0,
+    initialAngle: 1.15,
+    accentColor: '#f59e0b',
+    fallbackColor: '#e2e8f0',
+    texture: '',
   },
   {
     id: 'halley',

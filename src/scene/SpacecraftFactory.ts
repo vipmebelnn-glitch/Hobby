@@ -293,6 +293,118 @@ function buildCommsatModel(): THREE.Group {
   return group;
 }
 
+function buildJwstModel(): THREE.Group {
+  const group = new THREE.Group();
+  const m = createMaterials('silicon');
+
+  // 5-layer diamond silver-pink Kapton sunshield
+  const shieldGeo = new THREE.BoxGeometry(0.95, 0.012, 0.68);
+  const shieldMat = new THREE.MeshStandardMaterial({
+    color: 0xe6d4f0,
+    roughness: 0.24,
+    metalness: 0.85,
+    emissive: new THREE.Color(0x3a2444),
+    emissiveIntensity: 0.36,
+  });
+  for (let i = 0; i < 5; i++) {
+    const scale = 1 - i * 0.04;
+    const layer = new THREE.Mesh(shieldGeo, shieldMat);
+    layer.scale.set(scale, 1, scale);
+    layer.position.set(-0.08 - i * 0.025, 0, 0);
+    layer.rotation.z = Math.PI / 2;
+    layer.rotation.x = Math.PI / 4;
+    group.add(layer);
+  }
+
+  // Iconic 18-segment golden hexagonal primary mirror array
+  const hexGeo = new THREE.CylinderGeometry(0.068, 0.068, 0.028, 6);
+  const hexCoords: Array<[number, number]> = [];
+  const stepZ = 0.125;
+  const stepY = 0.108;
+  for (let row = -2; row <= 2; row++) {
+    const count = 5 - Math.abs(row);
+    for (let col = 0; col < count; col++) {
+      if (row === 0 && col === 2) continue; // central instrument baffle opening
+      const y = (col - (count - 1) / 2) * (stepY * 1.15);
+      const z = row * stepZ;
+      hexCoords.push([y, z]);
+    }
+  }
+  for (const [hy, hz] of hexCoords) {
+    const hex = new THREE.Mesh(hexGeo, m.goldFoilMat);
+    hex.rotation.z = Math.PI / 2;
+    hex.position.set(0.14, hy, hz);
+    group.add(hex);
+  }
+
+  // Central black optical baffle + secondary mirror on tripod struts
+  const baffle = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, 0.12, 12), m.darkAccentMat);
+  baffle.rotation.z = Math.PI / 2;
+  baffle.position.set(0.18, 0, 0);
+  group.add(baffle);
+
+  const secondary = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.02, 12), m.goldFoilMat);
+  secondary.rotation.z = Math.PI / 2;
+  secondary.position.set(0.56, 0, 0);
+  group.add(secondary);
+
+  const strutGeo = new THREE.CylinderGeometry(0.01, 0.01, 0.5, 6);
+  for (const [sy, sz] of [
+    [0.14, 0],
+    [-0.12, 0.14],
+    [-0.12, -0.14],
+  ]) {
+    const strut = new THREE.Mesh(strutGeo, m.silverMetalMat);
+    strut.position.set(0.35, sy, sz);
+    strut.rotation.z = Math.PI / 2;
+    group.add(strut);
+  }
+
+  group.rotation.set(0.25, 0.35, 0.2);
+  return group;
+}
+
+function buildVoyagerModel(): THREE.Group {
+  const group = new THREE.Group();
+  const m = createMaterials('silicon');
+
+  // Large iconic 3.7 m white high-gain parabolic dish
+  const dish = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.12, 0.1, 24), m.whiteHullMat);
+  dish.rotation.z = Math.PI / 2;
+  dish.position.set(-0.22, 0, 0);
+  group.add(dish);
+
+  const feed = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 10), m.silverMetalMat);
+  feed.position.set(-0.42, 0, 0);
+  group.add(feed);
+
+  // 10-sided dark metallic electronics bus behind dish
+  const bus = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.16, 10), m.darkAccentMat);
+  bus.rotation.z = Math.PI / 2;
+  bus.position.set(-0.08, 0, 0);
+  group.add(bus);
+
+  // Iconic gleaming Golden Record mounted on the bus flank!
+  const record = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.018, 20), m.goldFoilMat);
+  record.position.set(-0.08, 0.22, 0);
+  group.add(record);
+
+  // Angled RTG nuclear power boom
+  const rtgBoom = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.036, 0.56, 10), m.darkAccentMat);
+  rtgBoom.position.set(0.18, -0.22, 0.14);
+  rtgBoom.rotation.z = 0.72;
+  group.add(rtgBoom);
+
+  // Long slender magnetometer boom
+  const magBoom = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.014, 0.92, 6), m.silverMetalMat);
+  magBoom.rotation.z = Math.PI / 2;
+  magBoom.position.set(0.42, 0.1, -0.1);
+  group.add(magBoom);
+
+  group.rotation.set(0.35, -0.35, 0.2);
+  return group;
+}
+
 export function createSpacecraftModel(kind: SpacecraftKind, visualRadius: number): THREE.Group {
   let model: THREE.Group;
   switch (kind) {
@@ -307,6 +419,12 @@ export function createSpacecraftModel(kind: SpacecraftKind, visualRadius: number
       break;
     case 'commsat':
       model = buildCommsatModel();
+      break;
+    case 'jwst':
+      model = buildJwstModel();
+      break;
+    case 'voyager1':
+      model = buildVoyagerModel();
       break;
   }
 

@@ -11,6 +11,67 @@ import { getLocale, pickText, t } from '../i18n/translations';
 export interface InfoPanelCallbacks {
   onClose: () => void;
   onNavigate: (id: CelestialBodyId) => void;
+  onToggleSpeak?: (body: CelestialBodyData) => boolean;
+  onProfileChange?: (ageYears: number, weightKg: number) => void;
+}
+
+const VISITOR_PROFILE_KEY = 'solar-system-visitor-profile';
+
+export interface VisitorProfile {
+  ageYears: number;
+  weightKg: number;
+}
+
+export function readVisitorProfile(): VisitorProfile {
+  try {
+    const raw = window.localStorage.getItem(VISITOR_PROFILE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<VisitorProfile>;
+      const age = Number(parsed.ageYears);
+      const weight = Number(parsed.weightKg);
+      if (Number.isFinite(age) && age > 0 && Number.isFinite(weight) && weight > 0) {
+        return { ageYears: age, weightKg: weight };
+      }
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return { ageYears: 10, weightKg: 35 };
+}
+
+export function computeVisitorStats(
+  body: CelestialBodyData,
+  profile: VisitorProfile,
+): { ageStr: string; weightStr: string; jumpStr: string } | null {
+  if (body.surfaceGravityG == null && body.orbitalPeriodYears == null) return null;
+
+  const locale = getLocale();
+  let ageStr = '—';
+  if (body.orbitalPeriodYears && body.orbitalPeriodYears > 0) {
+    const rawAge = profile.ageYears / body.orbitalPeriodYears;
+    const formatted =
+      rawAge >= 10 ? rawAge.toFixed(0) : rawAge >= 1 ? rawAge.toFixed(1) : rawAge.toFixed(2);
+    ageStr = `${formatted} ${t('meYearsUnit', locale)}`;
+  }
+
+  let weightStr = '—';
+  let jumpStr = '—';
+  if (body.surfaceGravityG != null && body.surfaceGravityG > 0) {
+    const w = profile.weightKg * body.surfaceGravityG;
+    const formattedW = w >= 10 ? w.toFixed(0) : w >= 1 ? w.toFixed(1) : w.toFixed(3);
+    weightStr = `${formattedW} ${t('meKgUnit', locale)}`;
+
+    const j = 1 / body.surfaceGravityG;
+    if (j >= 10) {
+      jumpStr = `${j.toFixed(0)}× ${t('meHigherUnit', locale)}`;
+    } else if (j >= 1.05) {
+      jumpStr = `${j.toFixed(1)}× ${t('meHigherUnit', locale)}`;
+    } else {
+      jumpStr = `${j.toFixed(2)}×`;
+    }
+  }
+
+  return { ageStr, weightStr, jumpStr };
 }
 
 type MobileSheetState = 'minimized' | 'compact' | 'expanded';
@@ -21,6 +82,8 @@ export class InfoPanel {
   private currentBody: CelestialBodyData | null = null;
   private sheetState: MobileSheetState = 'compact';
   private detailsOpen = false;
+  private speaking = false;
+  private profile: VisitorProfile = readVisitorProfile();
 
   private touchStartX = 0;
   private touchStartY = 0;
@@ -178,6 +241,17 @@ export class InfoPanel {
     if (this.currentBody) {
       this.render();
       this.syncSheetClasses();
+    }
+  }
+
+  setSpeakingUI(speaking: boolean): void {
+    this.speaking = speaking;
+    const btn = this.panelEl.querySelector<HTMLButtonElement>('.info-speak-btn');
+    if (btn) {
+      const locale = getLocale();
+      btn.classList.toggle('is-speaking', speaking);
+      btn.setAttribute('aria-pressed', String(speaking));
+      btn.textContent = `🔊 ${speaking ? t('voiceStop', locale) : t('voiceSpeak', locale)}`;
     }
   }
 
@@ -360,6 +434,9 @@ export class InfoPanel {
 
     const details = getBodyDetails(body.id);
 
+    const actionRow = document.createElement('div');
+    actionRow.className = 'info-action-row';
+
     const moreBtn = document.createElement('button');
     moreBtn.type = 'button';
     moreBtn.className = 'info-more-btn';
@@ -371,6 +448,101 @@ export class InfoPanel {
     moreBtnArrow.setAttribute('aria-hidden', 'true');
     moreBtnArrow.textContent = this.detailsOpen ? '▴' : '▾';
     moreBtn.append(moreBtnLabel, moreBtnArrow);
+
+    const speakBtn = document.createElement('button');
+    speakBtn.type = 'button';
+    speakBtn.className = `info-speak-btn${this.speaking ? ' is-speaking' : ''}`;
+    speakBtn.setAttribute('aria-pressed', String(this.speaking));
+    speakBtn.textContent = `🔊 ${this.speaking ? t('voiceStop', locale) : t('voiceSpeak', locale)}`;
+    speakBtn.addEventListener('click', () => {
+      const next = this.callbacks.onToggleSpeak?.(body) ?? false;
+      this.setSpeakingUI(next);
+    });
+
+    actionRow.append(moreBtn, speakBtn);
+
+    const calcMetrics = computeVisitorStats(body, this.profile);
+    let calcBox: HTMLElement | null = null;
+    if (calcMetrics) {
+      calcBox = document.createElement('div');
+      calcBox.className = 'info-calc-box';
+
+      const calcTitle = document.createElement('div');
+      calcTitle.className = 'info-detail-title';
+      calcTitle.textContent = t('meOnPlanetTitle', locale);
+
+      const inputsRow = document.createElement('div');
+      inputsRow.className = 'info-calc-inputs';
+
+      const makeField = (labelText: string, val: number, min: number, max: number, onChange: (n: number) => void) => {
+        const label = document.createElement('label');
+        label.className = 'info-calc-field';
+        const span = document.createElement('span');
+        span.textContent = labelText;
+        const input = document.createElement('input');
+        input.type = 'number';
+        input.min = String(min);
+        input.max = String(max);
+        input.value = String(val);
+        input.className = 'info-calc-input';
+        input.addEventListener('input', () => {
+          const num = Number(input.value);
+          if (Number.isFinite(num) && num > 0) {
+            onChange(num);
+          }
+        });
+        label.append(span, input);
+        return label;
+      };
+
+      const resultsRow = document.createElement('div');
+      resultsRow.className = 'info-calc-results';
+
+      const makeMetric = (labelText: string, valueText: string) => {
+        const box = document.createElement('div');
+        box.className = 'info-calc-metric';
+        const lbl = document.createElement('div');
+        lbl.className = 'info-calc-metric-label';
+        lbl.textContent = labelText;
+        const val = document.createElement('div');
+        val.className = 'info-calc-metric-val';
+        val.textContent = valueText;
+        box.append(lbl, val);
+        return { box, val };
+      };
+
+      const ageCard = makeMetric(t('meYourAge', locale), calcMetrics.ageStr);
+      const weightCard = makeMetric(t('meYourWeight', locale), calcMetrics.weightStr);
+      const jumpCard = makeMetric(t('meYourJump', locale), calcMetrics.jumpStr);
+
+      const refreshCalc = (): void => {
+        try {
+          window.localStorage.setItem(VISITOR_PROFILE_KEY, JSON.stringify(this.profile));
+        } catch {
+          // Ignore storage errors
+        }
+        const updated = computeVisitorStats(body, this.profile);
+        if (!updated) return;
+        ageCard.val.textContent = updated.ageStr;
+        weightCard.val.textContent = updated.weightStr;
+        jumpCard.val.textContent = updated.jumpStr;
+        this.callbacks.onProfileChange?.(this.profile.ageYears, this.profile.weightKg);
+      };
+
+      inputsRow.append(
+        makeField(t('meAgeLabel', locale), this.profile.ageYears, 1, 120, (n) => {
+          this.profile.ageYears = n;
+          refreshCalc();
+        }),
+        makeField(t('meWeightLabel', locale), this.profile.weightKg, 1, 300, (n) => {
+          this.profile.weightKg = n;
+          refreshCalc();
+        }),
+      );
+
+      resultsRow.append(ageCard.box, weightCard.box, jumpCard.box);
+      calcBox.append(calcTitle, inputsRow, resultsRow);
+    }
 
     const detailsSection = document.createElement('div');
     detailsSection.className = `info-details-section${this.detailsOpen ? '' : ' is-hidden'}`;
@@ -435,7 +607,11 @@ export class InfoPanel {
     credits.className = 'info-credits';
     credits.textContent = t('credits', locale);
 
-    bodyWrap.append(factBox, moreBtn, detailsSection, credits);
+    if (calcBox) {
+      bodyWrap.append(factBox, calcBox, actionRow, detailsSection, credits);
+    } else {
+      bodyWrap.append(factBox, actionRow, detailsSection, credits);
+    }
 
     // Footer Prev / Next tour navigation
     const footer = document.createElement('div');
