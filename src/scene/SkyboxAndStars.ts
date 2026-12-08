@@ -1,9 +1,11 @@
 import * as THREE from 'three';
+import { MILKY_WAY_TEXTURES, type TextureQuality } from '../data/solarSystemData';
 import type { TextureLoaderSafe } from './TextureLoaderSafe';
 
 export interface SkyboxHandle {
   group: THREE.Group;
   update: (elapsedTime: number) => void;
+  setQuality: (quality: TextureQuality) => void;
   dispose: () => void;
 }
 
@@ -39,12 +41,13 @@ const STAR_FRAGMENT_SHADER = /* glsl */ `
 export function createSkyboxAndStars(
   loader: TextureLoaderSafe,
   isMobile: boolean,
+  quality: TextureQuality = '2k',
 ): SkyboxHandle {
   const group = new THREE.Group();
 
   // 1. Milky Way background sphere (tilted ~60.2 deg relative to the ecliptic)
   const skyGeo = new THREE.SphereGeometry(900, 64, 48);
-  const milkyWayTex = loader.load('textures/2k_stars_milky_way.jpg', {
+  const milkyWayTex = loader.load(MILKY_WAY_TEXTURES[quality], {
     srgb: true,
     fallbackColor: '#050814',
     accentColor: '#121b38',
@@ -122,6 +125,14 @@ export function createSkyboxAndStars(
     update(elapsedTime: number) {
       starsMat.uniforms.uTime.value = elapsedTime;
       group.rotation.y = elapsedTime * 0.0012;
+    },
+    setQuality(nextQuality: TextureQuality) {
+      skyMat.map = loader.load(MILKY_WAY_TEXTURES[nextQuality], {
+        srgb: true,
+        fallbackColor: '#050814',
+        accentColor: '#121b38',
+      });
+      skyMat.needsUpdate = true;
     },
     dispose() {
       skyGeo.dispose();

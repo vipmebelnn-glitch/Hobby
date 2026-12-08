@@ -1,6 +1,7 @@
 node_modules/
 dist/
 .vite/
+.tmp-hd-download/
 mcp-server.log
 .DS_Store
 *.local

@@ -1,5 +1,9 @@
 import * as THREE from 'three';
-import type { CelestialBodyData } from '../data/solarSystemData';
+import {
+  resolveTexturePath,
+  type CelestialBodyData,
+  type TextureQuality,
+} from '../data/solarSystemData';
 import type { TextureLoaderSafe } from './TextureLoaderSafe';
 
 export interface SunHandle {
@@ -7,6 +11,7 @@ export interface SunHandle {
   mesh: THREE.Mesh;
   hitMesh: THREE.Mesh;
   update: (elapsedTime: number, deltaTime: number, paused: boolean, simSpeed: number) => void;
+  setQuality: (quality: TextureQuality) => void;
   dispose: () => void;
 }
 
@@ -64,16 +69,22 @@ function createRadialGlowTexture(stops: Array<[number, string]>): THREE.CanvasTe
 export function createSunSystem(
   sunData: CelestialBodyData,
   loader: TextureLoaderSafe,
+  quality: TextureQuality = '2k',
 ): SunHandle {
   const group = new THREE.Group();
 
-  const sunTex = loader.load(sunData.texture, {
-    srgb: true,
-    fallbackColor: '#ff7b00',
-    accentColor: '#ffd166',
-  });
-  sunTex.wrapS = THREE.RepeatWrapping;
-  sunTex.wrapT = THREE.ClampToEdgeWrapping;
+  const loadSunTex = (q: TextureQuality): THREE.Texture => {
+    const tex = loader.load(resolveTexturePath(sunData.texture, sunData.hdTexture, q), {
+      srgb: true,
+      fallbackColor: '#ff7b00',
+      accentColor: '#ffd166',
+    });
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    return tex;
+  };
+
+  const sunTex = loadSunTex(quality);
 
   const geo = new THREE.SphereGeometry(sunData.visualRadius, 64, 64);
   const mat = new THREE.ShaderMaterial({
@@ -161,6 +172,9 @@ export function createSunSystem(
       if (!paused) {
         mesh.rotation.y += sunData.rotationSpeed * simSpeed * deltaTime;
       }
+    },
+    setQuality(nextQuality: TextureQuality) {
+      mat.uniforms.uMap.value = loadSunTex(nextQuality);
     },
     dispose() {
       geo.dispose();

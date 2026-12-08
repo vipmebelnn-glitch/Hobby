@@ -1,13 +1,29 @@
 import './styles/main.css';
 
 import { CosmicAmbient, type CosmicAmbientState } from './audio/CosmicAmbient';
-import { getBodyById, type CelestialBodyId } from './data/solarSystemData';
+import {
+  getBodyById,
+  type CelestialBodyId,
+  type TextureQuality,
+} from './data/solarSystemData';
 import { getLocale, t, type Locale } from './i18n/translations';
 import { SolarScene } from './scene/SolarScene';
 import { HudController } from './ui/HudController';
 import { InfoPanel } from './ui/InfoPanel';
 import { LabelsOverlay } from './ui/LabelsOverlay';
 import { TourController } from './ui/TourController';
+
+const QUALITY_STORAGE_KEY = 'solar-system-tex-quality';
+
+function readInitialQuality(): TextureQuality {
+  try {
+    const saved = window.localStorage.getItem(QUALITY_STORAGE_KEY);
+    if (saved === '4k' || saved === '2k') return saved;
+  } catch {
+    // Ignore storage access errors
+  }
+  return window.innerWidth < 768 ? '2k' : '4k';
+}
 
 interface SolarAppDebugApi {
   getState: () => {
@@ -18,6 +34,7 @@ interface SolarAppDebugApi {
     labelsVisible: boolean;
     tourActive: boolean;
     simDateIso: string;
+    textureQuality: TextureQuality;
     locale: Locale;
   };
   selectBody: (id: CelestialBodyId | null) => void;
@@ -61,6 +78,7 @@ function bootstrap(): void {
   let paused = false;
   let simSpeed = 1.0;
   let loaderHidden = false;
+  const initialQuality = readInitialQuality();
 
   const hideLoadingScreen = (): void => {
     if (loaderHidden) return;
@@ -150,6 +168,17 @@ function bootstrap(): void {
     onSelectBody: (id) => {
       selectBodyManual(id);
     },
+    onToggleQuality: () => {
+      const current = activeScene.getTextureQuality();
+      const next: TextureQuality = current === '4k' ? '2k' : '4k';
+      activeScene.setTextureQuality(next);
+      try {
+        window.localStorage.setItem(QUALITY_STORAGE_KEY, next);
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    },
     onLocaleChanged: () => {
       labels.updateLocale();
       infoPanel.updateLocale();
@@ -157,6 +186,7 @@ function bootstrap(): void {
   });
 
   const activeScene = new SolarScene(canvasContainer, {
+    initialQuality,
     onSelectBody: (body) => {
       if (body) {
         infoPanel.show(body);
@@ -187,6 +217,7 @@ function bootstrap(): void {
   scene = activeScene;
 
   hud.setSimDateUI(activeScene.getSimulationDate());
+  hud.setQualityUI(activeScene.getTextureQuality());
 
   window.__SOLAR_APP__ = {
     getState: () => ({
@@ -197,6 +228,7 @@ function bootstrap(): void {
       labelsVisible: labels.isVisible(),
       tourActive: tour.isActive(),
       simDateIso: activeScene.getSimulationDate().toISOString().slice(0, 10),
+      textureQuality: activeScene.getTextureQuality(),
       locale: getLocale(),
     }),
     selectBody: (id) => {

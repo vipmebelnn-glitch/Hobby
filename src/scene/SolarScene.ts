@@ -5,10 +5,12 @@ import {
   SOLAR_SYSTEM_BODIES,
   type CelestialBodyData,
   type CelestialBodyId,
+  type TextureQuality,
 } from '../data/solarSystemData';
 import { CameraController, type FocusTarget } from './CameraController';
 import { CometSystem } from './CometSystem';
 import {
+  applyPlanetQuality,
   createAsteroidBelt,
   createPlanetInstance,
   disposePlanetInstance,
@@ -36,6 +38,7 @@ export interface SolarSceneCallbacks {
   onSelectBody: (body: CelestialBodyData | null) => void;
   onLoadProgress?: (loaded: number, total: number) => void;
   onDateTick?: (date: Date) => void;
+  initialQuality?: TextureQuality;
 }
 
 export class SolarScene {
@@ -63,6 +66,7 @@ export class SolarScene {
   private selectedId: CelestialBodyId | null = null;
   private hoveredId: CelestialBodyId | null = null;
   private orbitsVisible = true;
+  private textureQuality: TextureQuality;
   private elapsedTime = 0;
   private simDate = new Date();
   private lastReportedDayKey = '';
@@ -87,6 +91,7 @@ export class SolarScene {
     this.viewportWidth = width;
     this.viewportHeight = height;
     const isMobile = width < 768;
+    this.textureQuality = callbacks.initialQuality ?? (isMobile ? '2k' : '4k');
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -124,7 +129,7 @@ export class SolarScene {
     );
 
     // 1. Milky Way & 3D Starfield
-    this.skybox = createSkyboxAndStars(this.textureLoader, isMobile);
+    this.skybox = createSkyboxAndStars(this.textureLoader, isMobile, this.textureQuality);
     this.scene.add(this.skybox.group);
 
     // 2. Sun
@@ -133,14 +138,14 @@ export class SolarScene {
       throw new Error('Sun configuration missing in SOLAR_SYSTEM_BODIES');
     }
     this.sunData = sunBody;
-    this.sun = createSunSystem(sunBody, this.textureLoader);
+    this.sun = createSunSystem(sunBody, this.textureLoader, this.textureQuality);
     this.scene.add(this.sun.group);
     this.pickTargets.push(this.sun.hitMesh);
 
     // 3. Planets & Moon
     for (const body of SOLAR_SYSTEM_BODIES) {
       if (body.id === 'sun') continue;
-      const instance = createPlanetInstance(body, this.textureLoader);
+      const instance = createPlanetInstance(body, this.textureLoader, this.textureQuality);
       this.planets.set(body.id, instance);
       this.pickTargets.push(instance.hitMesh);
       if (instance.orbitLine) {
@@ -298,6 +303,20 @@ export class SolarScene {
 
   getOrbitsVisible(): boolean {
     return this.orbitsVisible;
+  }
+
+  getTextureQuality(): TextureQuality {
+    return this.textureQuality;
+  }
+
+  setTextureQuality(quality: TextureQuality): void {
+    if (this.textureQuality === quality) return;
+    this.textureQuality = quality;
+    this.skybox.setQuality(quality);
+    this.sun.setQuality(quality);
+    for (const inst of this.planets.values()) {
+      applyPlanetQuality(inst, this.textureLoader, quality);
+    }
   }
 
   setSimulationDate(date: Date, notify = true): void {

@@ -96,18 +96,28 @@ describe('Solar System Data, Ephemeris & Localization', () => {
     expect(ASTEROID_BELT.outerRadius).toBeLessThan(jupiter.orbitRadius - getOuterExtent(jupiter));
   });
 
-  it('references existing valid JPEG/PNG textures on disk for non-procedural bodies', () => {
+  it('references existing valid 2K and HD JPEG/PNG textures on disk for non-procedural bodies', () => {
     const publicDir = path.resolve(currentDir, '../../public');
-    const pathsToCheck = new Set<string>(['textures/2k_stars_milky_way.jpg']);
+    const pathsToCheck = new Set<string>([
+      'textures/2k_stars_milky_way.jpg',
+      'textures/hd/4k_stars_milky_way.jpg',
+    ]);
 
     for (const body of SOLAR_SYSTEM_BODIES) {
       if (!body.proceduralKind && body.texture) {
         pathsToCheck.add(body.texture);
       }
+      if (body.hdTexture) pathsToCheck.add(body.hdTexture);
       if (body.nightTexture) pathsToCheck.add(body.nightTexture);
+      if (body.hdNightTexture) pathsToCheck.add(body.hdNightTexture);
       if (body.cloudsTexture) pathsToCheck.add(body.cloudsTexture);
+      if (body.hdCloudsTexture) pathsToCheck.add(body.hdCloudsTexture);
       if (body.atmosphereTexture) pathsToCheck.add(body.atmosphereTexture);
+      if (body.hdAtmosphereTexture) pathsToCheck.add(body.hdAtmosphereTexture);
+      if (body.normalTexture) pathsToCheck.add(body.normalTexture);
+      if (body.specularTexture) pathsToCheck.add(body.specularTexture);
       if (body.ring?.texture) pathsToCheck.add(body.ring.texture);
+      if (body.ring?.hdTexture) pathsToCheck.add(body.ring.hdTexture);
     }
 
     for (const relPath of pathsToCheck) {

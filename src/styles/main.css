@@ -237,7 +237,8 @@ body {
   flex-shrink: 0;
 }
 
-.lang-btn {
+.lang-btn,
+.quality-btn {
   min-width: 44px;
   font-weight: 600;
   letter-spacing: 0.05em;
@@ -1151,9 +1152,10 @@ body {
     width: auto;
   }
 
-  .lang-btn {
-    min-width: 40px;
-    font-size: 12px;
+  .lang-btn,
+  .quality-btn {
+    min-width: 36px;
+    font-size: 11.5px;
   }
 
   .hint-pill {
