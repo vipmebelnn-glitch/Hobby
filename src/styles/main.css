@@ -1234,7 +1234,7 @@ body {
     top: calc(max(10px, env(safe-area-inset-top)) + 36px);
     left: max(10px, env(safe-area-inset-left));
     transform: none;
-    max-width: calc(100vw - 172px);
+    max-width: calc(100vw - 202px);
     font-size: 10.5px;
     line-height: 1.25;
     padding: 4px 8px 4px 10px;

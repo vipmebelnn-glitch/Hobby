@@ -271,7 +271,6 @@ export class VrController {
       this.labelsGroup.add(sprite);
       this.labelSprites.set(body.id, { sprite, canvas, tex, data: body });
     }
-    this.updateLocale();
 
     // 3. Setup Floating 3D Holographic Info Panel inside vrRig
     this.infoPanelCanvas.width = PANEL_CANVAS_W;
@@ -310,6 +309,7 @@ export class VrController {
     this.helpPanelMesh.rotation.set(-0.04, 0, 0);
     this.helpPanelMesh.visible = false;
     this.vrRig.add(this.helpPanelMesh);
+    this.updateLocale();
 
     // 5. Listen for WebXR session lifecycle
     this.renderer.xr.addEventListener('sessionstart', this.onSessionStart);
@@ -459,10 +459,10 @@ export class VrController {
       entry.tex.needsUpdate = true;
     }
 
-    if (this.currentPanelBody && this.infoPanelMesh.visible) {
+    if (this.currentPanelBody && this.infoPanelMesh?.visible) {
       this.redrawInfoPanel();
     }
-    if (this.helpPanelMesh.visible) {
+    if (this.helpPanelMesh?.visible) {
       this.redrawHelpPanel();
     }
   }
