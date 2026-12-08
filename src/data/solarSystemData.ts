@@ -20,7 +20,9 @@ export type CelestialBodyId =
   | 'iss'
   | 'hubble'
   | 'gps'
-  | 'commsat';
+  | 'commsat'
+  | 'halley'
+  | 'halebopp';
 
 export type ProceduralBodyKind = 'io' | 'europa' | 'ganymede' | 'callisto' | 'titan' | 'pluto';
 export type SpacecraftKind = 'iss' | 'hubble' | 'gps' | 'commsat';
@@ -56,6 +58,7 @@ export interface CelestialBodyData {
   parentId?: 'earth' | 'jupiter' | 'saturn';
   isStar?: boolean;
   isArtificial?: boolean;
+  isComet?: boolean;
   hideLabel?: boolean;
   name: LocalizedText;
   type: LocalizedText;
@@ -112,6 +115,8 @@ export const PRIMARY_STRIP_IDS: CelestialBodyId[] = [
   'uranus',
   'neptune',
   'pluto',
+  'halley',
+  'halebopp',
 ];
 
 export const SOLAR_SYSTEM_BODIES: CelestialBodyData[] = [
@@ -797,6 +802,70 @@ export const SOLAR_SYSTEM_BODIES: CelestialBodyData[] = [
     fallbackColor: '#b59f8c',
     texture: '',
     proceduralKind: 'pluto',
+  },
+  {
+    id: 'halley',
+    isComet: true,
+    name: { ru: 'Комета Галлея', en: 'Halley’s Comet' },
+    type: { ru: 'Периодическая комета (1P)', en: 'Periodic Comet (1P)' },
+    description: {
+      ru: 'Самая знаменитая периодическая комета, возвращающаяся во внутреннюю Солнечную систему каждые ~75–76 лет. Солнечное тепло испаряет льды её ядра, вытягивая голубой ионный и изогнутый пылевой хвосты на десятки миллионов километров.',
+      en: 'The most famous short-period comet, returning to the inner Solar System roughly every 75–76 years. Solar heating vaporizes ices from its dark nucleus into glowing ion and dust tails.',
+    },
+    fact: {
+      ru: 'Комета Галлея — единственный известный короткопериодический мир такого рода, который один человек может увидеть невооружённым глазом дважды за жизнь (последний перигелий был в 1986 г., следующий — в июле 2061 г.).',
+      en: 'Halley’s is the only bright periodic comet visible to the naked eye that a person can witness twice in a single lifetime — last peaking in 1986 and returning in July 2061.',
+    },
+    stats: {
+      diameter: { ru: '~15 × 8 км (ядро)', en: '~15 × 8 km nucleus' },
+      distance: { ru: '0,59–35,1 а.е.', en: '0.59–35.1 AU' },
+      orbitalPeriod: { ru: '75,3 года', en: '75.3 years' },
+      rotationPeriod: { ru: '2,2 земных суток', en: '2.2 Earth days' },
+      temperature: { ru: 'от -200 до +77 °C', en: '-200 to +77 °C' },
+      moons: { ru: '2 хвоста (ионный/пылевой)', en: '2 tails (ion & dust)' },
+    },
+    visualRadius: 0.55,
+    orbitRadius: 0,
+    orbitSpeed: 0,
+    rotationSpeed: 0,
+    axialTiltDeg: 0,
+    orbitInclinationDeg: 18,
+    initialAngle: 0.55,
+    accentColor: '#76d6ff',
+    fallbackColor: '#bfeaff',
+    texture: '',
+  },
+  {
+    id: 'halebopp',
+    isComet: true,
+    name: { ru: 'Комета Хейла — Боппа', en: 'Comet Hale–Bopp' },
+    type: { ru: 'Долгопериодическая комета', en: 'Long-Period Comet' },
+    description: {
+      ru: 'Одна из ярчайших «Великих комет» XX века с гигантским ядром диаметром около 60 км. Весной 1997 года она сияла на ночном небе Земли невооружённым глазом рекордные 18 месяцев подряд.',
+      en: 'One of the brightest Great Comets of the 20th century, boasting an unusually colossal ~60 km nucleus that remained visible to the naked eye for a record 18 months in 1996–1997.',
+    },
+    fact: {
+      ru: 'Ядро кометы Хейла — Боппа примерно в четыре раза больше ядра кометы Галлея, а её пылевые и голубые ионные хвосты сопровождались редким третьим хвостом из нейтрального натрия.',
+      en: 'Hale–Bopp’s nucleus is roughly four times wider than Halley’s and surprised astronomers in 1997 by displaying a rare third tail composed of neutral sodium.',
+    },
+    stats: {
+      diameter: { ru: '~60 км (ядро)', en: '~60 km nucleus' },
+      distance: { ru: '0,91–371 а.е.', en: '0.91–371 AU' },
+      orbitalPeriod: { ru: '~2 533 года', en: '~2,533 years' },
+      rotationPeriod: { ru: '11 ч 28 мин', en: '11h 28m' },
+      temperature: { ru: 'от -240 до +40 °C', en: '-240 to +40 °C' },
+      moons: { ru: 'Синий + пылевой хвост', en: 'Ion + dust tails' },
+    },
+    visualRadius: 0.65,
+    orbitRadius: 0,
+    orbitSpeed: 0,
+    rotationSpeed: 0,
+    axialTiltDeg: 0,
+    orbitInclinationDeg: -24,
+    initialAngle: 2.85,
+    accentColor: '#9be7ff',
+    fallbackColor: '#d9f2ff',
+    texture: '',
   },
 ];
 

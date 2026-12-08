@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { EARTH_ORBIT_DAYS, getBodyOrbitalAngleRad } from '../astronomy/ephemeris';
 import {
+  getBodyById,
   SOLAR_SYSTEM_BODIES,
   type CelestialBodyData,
   type CelestialBodyId,
@@ -158,7 +159,7 @@ export class SolarScene {
 
     // 3. Planets & Moon
     for (const body of SOLAR_SYSTEM_BODIES) {
-      if (body.id === 'sun') continue;
+      if (body.id === 'sun' || body.isComet) continue;
       const instance = createPlanetInstance(body, this.textureLoader, this.textureQuality);
       this.planets.set(body.id, instance);
       this.pickTargets.push(instance.hitMesh);
@@ -184,6 +185,7 @@ export class SolarScene {
 
     this.comets = new CometSystem();
     this.scene.add(this.comets.group);
+    this.pickTargets.push(...this.comets.getHitMeshes());
 
     // 5. Set real J2000 ephemeris angles for today without firing UI callbacks during construction
     this.setSimulationDate(new Date(), false);
@@ -216,6 +218,16 @@ export class SolarScene {
             return {
               data: this.sunData,
               getWorldPosition: (out) => out.set(0, 0, 0),
+            };
+          }
+          const bodyData = getBodyById(id);
+          if (bodyData?.isComet) {
+            return {
+              data: bodyData,
+              getWorldPosition: (out) => {
+                this.comets.getCometWorldPosition(id, out);
+                return out;
+              },
             };
           }
           const inst = this.planets.get(id);
@@ -317,6 +329,7 @@ export class SolarScene {
         inst.data.id === this.hoveredId,
       );
     }
+    this.comets.setHighlight(this.selectedId, this.hoveredId);
   }
 
   selectBody(id: CelestialBodyId | null, options?: { preserveVrAnchor?: boolean }): void {
@@ -349,6 +362,24 @@ export class SolarScene {
         this.cameraController.focusOn(target);
       }
       this.callbacks.onSelectBody(this.sunData);
+      return;
+    }
+
+    const cometData = getBodyById(id);
+    if (cometData?.isComet) {
+      if (inVr) {
+        this.vrController.focusBodyInVr(id, preserveAnchor);
+      } else {
+        const target: FocusTarget = {
+          data: cometData,
+          getWorldPosition: (out) => {
+            this.comets.getCometWorldPosition(id, out);
+            return out;
+          },
+        };
+        this.cameraController.focusOn(target);
+      }
+      this.callbacks.onSelectBody(cometData);
       return;
     }
 
@@ -570,6 +601,33 @@ export class SolarScene {
       results.push({
         id: inst.data.id,
         data: inst.data,
+        x: (this.tempVec.x * 0.5 + 0.5) * width,
+        y: (-this.tempVec.y * 0.5 + 0.5) * height,
+        visible: inFrustum,
+        distanceToCamera: dist,
+      });
+    }
+
+    // Comets
+    for (const comet of this.comets.getComets()) {
+      const cometData = getBodyById(comet.id);
+      if (!cometData || cometData.hideLabel) continue;
+      this.tempVec.copy(comet.worldPos);
+      this.tempVec.y += cometData.visualRadius + 0.65;
+      const dist = this.camera.position.distanceTo(comet.worldPos);
+      this.tempVec.project(this.camera);
+
+      const inFrustum =
+        this.tempVec.z < 1 &&
+        this.tempVec.z > -1 &&
+        this.tempVec.x >= -1.15 &&
+        this.tempVec.x <= 1.15 &&
+        this.tempVec.y >= -1.15 &&
+        this.tempVec.y <= 1.15;
+
+      results.push({
+        id: comet.id,
+        data: cometData,
         x: (this.tempVec.x * 0.5 + 0.5) * width,
         y: (-this.tempVec.y * 0.5 + 0.5) * height,
         visible: inFrustum,

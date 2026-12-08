@@ -118,7 +118,7 @@ function bootstrap(): void {
 
   const infoPanel = new InfoPanel(infoPanelEl, {
     onClose: () => {
-      selectBodyManual(null);
+      infoPanel.hide();
     },
     onNavigate: (id) => {
       selectBodyManual(id);

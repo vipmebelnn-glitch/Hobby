@@ -1,6 +1,8 @@
 import * as THREE from 'three';
+import type { CelestialBodyId } from '../data/solarSystemData';
 
 interface CometConfig {
+  id: Extract<CelestialBodyId, 'halley' | 'halebopp'>;
   semiMajorAxis: number;
   eccentricity: number;
   inclinationDeg: number;
@@ -12,10 +14,15 @@ interface CometConfig {
 }
 
 interface CometInstance {
+  id: CometConfig['id'];
   config: CometConfig;
   orbitGroup: THREE.Group;
   orbitLine: THREE.LineLoop;
+  orbitMat: THREE.LineBasicMaterial;
+  accentColor: THREE.Color;
+  defaultOrbitColor: THREE.Color;
   headGroup: THREE.Group;
+  hitMesh: THREE.Mesh;
   ionTail: THREE.Mesh;
   dustTail: THREE.Mesh;
   ionMat: THREE.MeshBasicMaterial;
@@ -26,6 +33,7 @@ interface CometInstance {
 
 const COMET_CONFIGS: CometConfig[] = [
   {
+    id: 'halley',
     semiMajorAxis: 45,
     eccentricity: 0.66,
     inclinationDeg: 18,
@@ -36,6 +44,7 @@ const COMET_CONFIGS: CometConfig[] = [
     dustColor: '#ffe8c6',
   },
   {
+    id: 'halebopp',
     semiMajorAxis: 82,
     eccentricity: 0.63,
     inclinationDeg: -24,
@@ -48,6 +57,23 @@ const COMET_CONFIGS: CometConfig[] = [
 ];
 
 const UP_AXIS = new THREE.Vector3(0, 1, 0);
+
+function createCraggyNucleusGeometry(radius: number): THREE.BufferGeometry {
+  const geo = new THREE.DodecahedronGeometry(radius, 1);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const noise =
+      1 +
+      0.18 * Math.sin(x * 9.3 + y * 5.7) +
+      0.14 * Math.cos(z * 8.1 - x * 6.4);
+    pos.setXYZ(i, x * noise * 1.18, y * noise * 0.84, z * noise * 0.94);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
 
 function createTailTexture(colorHex: string): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -100,8 +126,14 @@ function createTailConeGeometry(): THREE.CylinderGeometry {
 export class CometSystem {
   readonly group = new THREE.Group();
   private readonly comets: CometInstance[] = [];
-  private readonly sharedNucleusGeo = new THREE.SphereGeometry(0.2, 16, 16);
-  private readonly sharedNucleusMat = new THREE.MeshBasicMaterial({ color: 0xeaf8ff });
+  private readonly sharedNucleusGeo = createCraggyNucleusGeometry(0.32);
+  private readonly sharedNucleusMat = new THREE.MeshStandardMaterial({
+    color: 0xd9ecff,
+    roughness: 0.88,
+    metalness: 0.08,
+    emissive: new THREE.Color(0x5288b4),
+    emissiveIntensity: 0.55,
+  });
   private readonly sharedComaTex = createComaTexture();
   private readonly sharedTailGeo = createTailConeGeometry();
   private readonly tempBackDir = new THREE.Vector3();
@@ -124,8 +156,10 @@ export class CometSystem {
         pts.push(new THREE.Vector3(a * (Math.cos(E) - cfg.eccentricity), 0, b * Math.sin(E)));
       }
       const orbitGeo = new THREE.BufferGeometry().setFromPoints(pts);
+      const defaultOrbitColor = new THREE.Color(0x76b8d8);
+      const accentColor = new THREE.Color(cfg.ionColor);
       const orbitMat = new THREE.LineBasicMaterial({
-        color: 0x76b8d8,
+        color: defaultOrbitColor.clone(),
         transparent: true,
         opacity: 0.14,
         depthWrite: false,
@@ -135,7 +169,18 @@ export class CometSystem {
 
       const headGroup = new THREE.Group();
       const nucleus = new THREE.Mesh(this.sharedNucleusGeo, this.sharedNucleusMat);
+      nucleus.userData.bodyId = cfg.id;
       headGroup.add(nucleus);
+
+      const hitGeo = new THREE.SphereGeometry(2.2, 16, 16);
+      const hitMat = new THREE.MeshBasicMaterial({
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+      });
+      const hitMesh = new THREE.Mesh(hitGeo, hitMat);
+      hitMesh.userData.bodyId = cfg.id;
+      headGroup.add(hitMesh);
 
       const comaMat = new THREE.SpriteMaterial({
         map: this.sharedComaTex,
@@ -145,7 +190,7 @@ export class CometSystem {
         depthWrite: false,
       });
       const coma = new THREE.Sprite(comaMat);
-      coma.scale.setScalar(1.9);
+      coma.scale.setScalar(2.1);
       headGroup.add(coma);
 
       const ionMat = new THREE.MeshBasicMaterial({
@@ -174,10 +219,15 @@ export class CometSystem {
       this.group.add(orbitGroup);
 
       this.comets.push({
+        id: cfg.id,
         config: cfg,
         orbitGroup,
         orbitLine,
+        orbitMat,
+        accentColor,
+        defaultOrbitColor,
         headGroup,
+        hitMesh,
         ionTail,
         dustTail,
         ionMat,
@@ -185,6 +235,38 @@ export class CometSystem {
         angle: cfg.phase,
         worldPos: new THREE.Vector3(),
       });
+    }
+
+    this.update(0, true, 1);
+  }
+
+  getHitMeshes(): THREE.Object3D[] {
+    return this.comets.map((c) => c.hitMesh);
+  }
+
+  getCometWorldPosition(id: CelestialBodyId, out: THREE.Vector3): boolean {
+    const found = this.comets.find((c) => c.id === id);
+    if (!found) return false;
+    out.copy(found.worldPos);
+    return true;
+  }
+
+  getComets(): Array<{ id: CelestialBodyId; worldPos: THREE.Vector3 }> {
+    return this.comets.map((c) => ({ id: c.id, worldPos: c.worldPos }));
+  }
+
+  setHighlight(selectedId: CelestialBodyId | null, hoveredId: CelestialBodyId | null): void {
+    for (const c of this.comets) {
+      if (c.id === selectedId) {
+        c.orbitMat.color.copy(c.accentColor);
+        c.orbitMat.opacity = 0.78;
+      } else if (c.id === hoveredId) {
+        c.orbitMat.color.copy(c.accentColor);
+        c.orbitMat.opacity = 0.45;
+      } else {
+        c.orbitMat.color.copy(c.defaultOrbitColor);
+        c.orbitMat.opacity = 0.14;
+      }
     }
   }
 
@@ -256,7 +338,9 @@ export class CometSystem {
     this.sharedTailGeo.dispose();
     for (const c of this.comets) {
       c.orbitLine.geometry.dispose();
-      (c.orbitLine.material as THREE.Material).dispose();
+      c.orbitMat.dispose();
+      c.hitMesh.geometry.dispose();
+      (c.hitMesh.material as THREE.Material).dispose();
       c.ionMat.map?.dispose();
       c.ionMat.dispose();
       c.dustMat.map?.dispose();

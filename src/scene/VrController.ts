@@ -34,7 +34,7 @@ export interface VrControllerCallbacks {
 }
 
 interface PanelButtonRect {
-  action: 'prev' | 'pause' | 'overview' | 'next' | 'tour' | 'orbits' | 'labels' | 'help' | 'details';
+  action: 'prev' | 'pause' | 'overview' | 'next' | 'tour' | 'orbits' | 'labels' | 'help' | 'details' | 'close';
   x: number;
   y: number;
   w: number;
@@ -74,7 +74,8 @@ const PANEL_BUTTON_H = 56;
 function buildPanelButtonRects(row1Y: number): PanelButtonRect[] {
   const row2Y = row1Y + 72;
   return [
-    { action: 'details', x: 752, y: 34, w: 224, h: 52 },
+    { action: 'details', x: 688, y: 34, w: 224, h: 52 },
+    { action: 'close', x: 924, y: 34, w: 52, h: 52 },
     { action: 'prev', x: 48, y: row1Y, w: 214, h: PANEL_BUTTON_H },
     { action: 'pause', x: 282, y: row1Y, w: 222, h: PANEL_BUTTON_H },
     { action: 'overview', x: 524, y: row1Y, w: 222, h: PANEL_BUTTON_H },
@@ -755,7 +756,7 @@ export class VrController {
     // Name
     ctx.font = '700 44px Inter, Segoe UI, system-ui, sans-serif';
     ctx.fillStyle = '#f2f6ff';
-    ctx.fillText(pickText(body.name, locale), 48, 108, 680);
+    ctx.fillText(pickText(body.name, locale), 48, 108, 620);
 
     if (this.vrDetailsMode && measuredFacts) {
       for (const card of measuredCards) {
@@ -864,6 +865,7 @@ export class VrController {
 
     const buttonLabels: Record<PanelButtonRect['action'], string> = {
       details: this.vrDetailsMode ? t('vrBriefBtn', locale) : `${t('moreDetails', locale)} ▾`,
+      close: '×',
       prev: `← ${pickText(prevBody.name, locale)}`,
       pause: this.isPaused ? t('play', locale) : t('pause', locale),
       overview: t('overview', locale),
@@ -902,10 +904,18 @@ export class VrController {
       ctx.lineWidth = 2;
       ctx.stroke();
 
-      ctx.font = '600 21px Inter, Segoe UI, system-ui, sans-serif';
+      ctx.font =
+        rect.action === 'close'
+          ? '600 28px Inter, Segoe UI, system-ui, sans-serif'
+          : '600 21px Inter, Segoe UI, system-ui, sans-serif';
       ctx.fillStyle = active || hovered ? '#ffffff' : '#dbe7ff';
       ctx.textAlign = 'center';
-      ctx.fillText(buttonLabels[rect.action], rect.x + rect.w / 2, rect.y + rect.h / 2, rect.w - 20);
+      ctx.fillText(
+        buttonLabels[rect.action],
+        rect.x + rect.w / 2,
+        rect.y + rect.h / 2,
+        Math.max(24, rect.w - 14),
+      );
       ctx.textAlign = 'left';
     }
 
@@ -978,10 +988,12 @@ export class VrController {
     target.getWorldPosition(this.currentFocusPos);
     this.prevFocusPos.copy(this.currentFocusPos);
 
-    const { visualRadius, id: bodyId, isArtificial } = target.data;
+    const { visualRadius, id: bodyId, isArtificial, isComet } = target.data;
     const dist = isArtificial
       ? Math.max(visualRadius * 5.2, 0.85)
-      : Math.max(visualRadius * (bodyId === 'saturn' ? 5.8 : 3.9), 3.0);
+      : isComet
+        ? 4.4
+        : Math.max(visualRadius * (bodyId === 'saturn' ? 5.8 : 3.9), 3.0);
 
     let desiredEyeOffset: THREE.Vector3;
     if (this.currentFocusPos.lengthSq() > 0.01) {
@@ -1060,6 +1072,11 @@ export class VrController {
   }
 
   private handlePanelAction(action: PanelButtonRect['action'], currentId: CelestialBodyId): void {
+    if (action === 'close') {
+      this.infoPanelMesh.visible = false;
+      this.hoveredButton = null;
+      return;
+    }
     if (action === 'details') {
       this.vrDetailsMode = !this.vrDetailsMode;
       this.redrawInfoPanel();

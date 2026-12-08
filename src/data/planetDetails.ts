@@ -654,6 +654,70 @@ export const PLANET_DETAILS: Record<CelestialBodyId, CelestialBodyDetails> = {
       },
     ],
   },
+  halley: {
+    overview: {
+      ru: 'Комета Галлея (официальное обозначение 1P/Halley) стала первой кометой, чья периодичность была научно доказана: Эдмонд Галлей в 1705 году сопоставил визиты 1531, 1607 и 1682 годов и предсказал её возвращение в 1758 году.',
+      en: 'Comet 1P/Halley became the first comet recognized as periodic when Edmond Halley realized sightings from 1531, 1607, and 1682 belonged to the same world and correctly predicted its 1758 return.',
+    },
+    atmosphere: {
+      ru: 'Вдали от Солнца комета — лишь тёмная глыба льда и пыли. При приближении ближе орбиты Марса сублимация воды, CO и метана формирует светящуюся кому шириной до 100 000 км и пару хвостов: прямой голубой ионный (сдуваемый солнечным ветром) и изогнутый пылевой.',
+      en: 'Far from the Sun, Halley is a frozen dark boulder; inside Mars’s orbit, sublimating water, CO, and methane erupt into a 100,000 km coma plus a straight blue ionized plasma tail and broader dust tail.',
+    },
+    structure: {
+      ru: 'Ядро имеет форму вытянутого «арахиса» размером ~15 × 8 км с ультратёмной углистой корой, отражающей лишь ~4% света (чернее угля!). Сквозь трещины и активные гейзеры на освещённой стороне бьют реактивные струи газа и пыли.',
+      en: 'Its peanut-shaped nucleus (~15 × 8 km) is coated in a porous organic crust reflecting just 4% of sunlight — darker than coal — pierced by sunlit jets of vaporizing ice.',
+    },
+    exploration: {
+      ru: 'В марте 1986 года международная «Армада Галлея» — советские зонды «Вега-1» и «Вега-2», европейский Giotto (сблизившийся с ядром до 596 км) и японские аппараты Suisei и Sakigake — впервые передала крупные планы кометного ядра.',
+      en: 'In March 1986, an international armada — Soviet Vega 1 & 2, ESA’s Giotto (passing 596 km from the core), and Japan’s Suisei & Sakigake — captured humanity’s first close-up images of a comet nucleus.',
+    },
+    facts: [
+      {
+        ru: 'Пыль, оставленная кометой Галлея вдоль её орбиты, дважды в год порождает земные метеорные потоки — майские Эта-Аквариды и октябрьские Ориониды.',
+        en: 'Debris shed along Halley’s orbit feeds two annual Earth meteor showers: the Eta Aquariids in May and the Orionids in October.',
+      },
+      {
+        ru: 'В отличие от большинства планет, комета Галлея движется по ретроградной орбите вокруг Солнца с наклонением 162° — навстречу планетам.',
+        en: 'Halley follows a tilted, retrograde orbit around the Sun, encountering the inner planets nearly head-on at very high relative speeds.',
+      },
+      {
+        ru: 'В 1066 году яркое появление кометы Галлея было запечатлено даже на знаменитом средневековом гобелене из Байё.',
+        en: 'Its dramatic 1066 apparition was famously woven into the medieval Bayeux Tapestry shortly before the Battle of Hastings.',
+      },
+    ],
+  },
+  halebopp: {
+    overview: {
+      ru: 'Комета Хейла — Боппа (C/1995 O1) была независимо открыта в июле 1995 года астрономами-любителями Аланом Хейлом и Томасом Боппом ещё за орбитой Юпитера — невероятно рано для кометы. К весне 1997 года она превратилась в самое зрелищное небесное шоу конца XX века.',
+      en: 'Independently discovered in July 1995 by Alan Hale and Thomas Bopp while still beyond Jupiter’s orbit, Comet C/1995 O1 grew into one of the most widely observed Great Comets in human history during spring 1997.',
+    },
+    atmosphere: {
+      ru: 'Из-за огромной площади испарения комета выбрасывала сотни тонн газа и пыли каждую секунду, формируя гигантскую яркую кому и мощный двухцветный веерный хвост с высоким содержанием тяжёлых молекул и натрия.',
+      en: 'Outgassing hundreds of tons of vapor and dust every second near perihelion, Hale–Bopp built a colossal bright coma and twin blue plasma and golden dust tails alongside a rare sodium ion tail.',
+    },
+    structure: {
+      ru: 'Исполинское ядро диаметром ~60 км (для сравнения, астероид Чикшулуб имел диаметр ~10–15 км) сложено из первозданного водяного льда, силикатной пыли, монооксида углерода и сложной органики времён рождения Солнечной системы 4,6 млрд лет назад.',
+      en: 'Its giant ~60 km nucleus preserves pristine water ice, silicates, carbon monoxide, and prebiotic organics dating back 4.6 billion years to the birth of the solar nebula.',
+    },
+    exploration: {
+      ru: 'За кометой пристально следили космический телескоп «Хаббл», ультрафиолетовые и субмиллиметровые обсерватории, зафиксировавшие в коме воду, аммиак, метанол, цианистый водород и изотоп дейтерия (указавший на кометный вклад в воду океанов).',
+      en: 'Tracked closely by the Hubble Space Telescope and radio arrays worldwide, spectroscopy of its coma revealed heavy water, methanol, ammonia, and complex organic molecules.',
+    },
+    facts: [
+      {
+        ru: 'Комету Хейла — Боппа можно было наблюдать невооружённым глазом в течение 18 месяцев подряд — предыдущий рекорд принадлежал Великой комете 1811 года (9 месяцев).',
+        en: 'Visible to the unaided eye for 18 straight months, Hale–Bopp shattered the previous ~9-month naked-eye longevity record set by the Great Comet of 1811.',
+      },
+      {
+        ru: 'Во время прохождения мимо Юпитера в 1996 году гравитация гиганта заметно изменила её орбиту, сократив период обращения примерно с 4 200 до ~2 533 лет.',
+        en: 'A gravitational nudge from Jupiter in 1996 shortened its orbital period from roughly 4,200 years down to ~2,533 years.',
+      },
+      {
+        ru: 'В ядре кометы учёные впервые обнаружили благородный газ аргон и тяжёлую воду с повышенным соотношением дейтерия.',
+        en: 'Astronomers detected noble gas argon and rich organic chemistry inside Hale–Bopp’s coma, opening a chemical window into the cold outer solar nebula.',
+      },
+    ],
+  },
 };
 
 export function getBodyDetails(id: CelestialBodyId): CelestialBodyDetails {

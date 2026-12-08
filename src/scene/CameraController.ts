@@ -68,11 +68,13 @@ export class CameraController {
     target.getWorldPosition(this.currentFocusPos);
     this.prevFocusPos.copy(this.currentFocusPos);
 
-    const { visualRadius, id, isArtificial } = target.data;
+    const { visualRadius, id, isArtificial, isComet } = target.data;
     const isNarrowPortrait = this.camera.aspect < 0.85;
     let distance: number;
     if (isArtificial) {
       distance = Math.max(visualRadius * 4.5, 0.52) * (isNarrowPortrait ? 1.25 : 1.0);
+    } else if (isComet) {
+      distance = 4.6 * (isNarrowPortrait ? 1.25 : 1.0);
     } else {
       const baseMultiplier =
         id === 'saturn' ? 5.6 : id === 'sun' ? 4.3 : visualRadius < 0.6 ? 4.8 : 4.2;

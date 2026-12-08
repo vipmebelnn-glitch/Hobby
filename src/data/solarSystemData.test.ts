@@ -38,6 +38,8 @@ describe('Solar System Data, Ephemeris & Localization', () => {
       'uranus',
       'neptune',
       'pluto',
+      'halley',
+      'halebopp',
     ]);
 
     for (const body of SOLAR_SYSTEM_BODIES) {
@@ -58,7 +60,7 @@ describe('Solar System Data, Ephemeris & Localization', () => {
   });
 
   it('has non-overlapping heliocentric orbits, satellite orbits, rings, and asteroid belt', () => {
-    const heliocentric = SOLAR_SYSTEM_BODIES.filter((b) => !b.parentId);
+    const heliocentric = SOLAR_SYSTEM_BODIES.filter((b) => !b.parentId && !b.isComet);
 
     const getOuterExtent = (body: (typeof SOLAR_SYSTEM_BODIES)[number]): number => {
       const children = getChildrenOfBody(body.id);
@@ -188,7 +190,7 @@ describe('Solar System Data, Ephemeris & Localization', () => {
     expect(roundTrip).toBeLessThan(5.3);
   });
 
-  it('provides detailed encyclopedia sections and 3+ facts in RU and EN for all 20 bodies', () => {
+  it('provides detailed encyclopedia sections and 3+ facts in RU and EN for all bodies', () => {
     for (const body of SOLAR_SYSTEM_BODIES) {
       const details = getBodyDetails(body.id);
       expect(details.overview.ru.trim().length).toBeGreaterThan(30);
@@ -215,5 +217,10 @@ describe('Solar System Data, Ephemeris & Localization', () => {
       expect(craft.hideLabel).toBe(true);
       expect(craft.spacecraftKind).toBeTruthy();
     }
+  });
+
+  it('includes Halley and Hale-Bopp comets with isComet flag', () => {
+    const comets = SOLAR_SYSTEM_BODIES.filter((b) => b.isComet);
+    expect(comets.map((b) => b.id)).toEqual(['halley', 'halebopp']);
   });
 });
