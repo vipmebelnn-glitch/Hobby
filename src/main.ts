@@ -100,7 +100,7 @@ function bootstrap(): void {
 
   const tour = new TourController({
     onVisitBody: (id) => {
-      scene?.selectBody(id);
+      scene?.selectBody(id, { preserveVrAnchor: true });
     },
     onStateChange: (active) => {
       hud.setTourUI(active);
@@ -111,9 +111,9 @@ function bootstrap(): void {
     },
   });
 
-  const selectBodyManual = (id: CelestialBodyId | null): void => {
+  const selectBodyManual = (id: CelestialBodyId | null, preserveVrAnchor = false): void => {
     tour.stop();
-    scene?.selectBody(id);
+    scene?.selectBody(id, { preserveVrAnchor });
   };
 
   const infoPanel = new InfoPanel(infoPanelEl, {
@@ -209,8 +209,8 @@ function bootstrap(): void {
 
   const activeScene = new SolarScene(canvasContainer, {
     initialQuality,
-    onVrSelectBody: (id) => {
-      selectBodyManual(id);
+    onVrSelectBody: (id, preserveAnchor) => {
+      selectBodyManual(id, preserveAnchor);
     },
     onVrTogglePause: () => {
       paused = !paused;

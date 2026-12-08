@@ -22,7 +22,7 @@ export interface VrBodyTarget {
 }
 
 export interface VrControllerCallbacks {
-  onSelectBody: (id: CelestialBodyId | null) => void;
+  onSelectBody: (id: CelestialBodyId | null, preserveAnchor?: boolean) => void;
   onTogglePause: () => boolean;
   onToggleTour: () => boolean;
   onToggleOrbits: () => boolean;
@@ -149,6 +149,8 @@ function wrapTextLines(
 
 export class VrController {
   private readonly renderer: THREE.WebGLRenderer;
+  private readonly scene: THREE.Scene;
+  private readonly camera: THREE.PerspectiveCamera;
   private readonly vrRig: THREE.Group;
   private readonly pickTargets: THREE.Object3D[];
   private readonly callbacks: VrControllerCallbacks;
@@ -199,6 +201,7 @@ export class VrController {
   private orbitsEnabled = true;
   private labelsEnabled = true;
   private vrDetailsMode = false;
+  private anchorLocalYaw: number | null = null;
   private hoveredButton: PanelButtonRect['action'] | null = null;
   private hoveredHelpClose = false;
   private prevPausePressed = false;
@@ -212,11 +215,14 @@ export class VrController {
   constructor(
     renderer: THREE.WebGLRenderer,
     scene: THREE.Scene,
+    camera: THREE.PerspectiveCamera,
     vrRig: THREE.Group,
     pickTargets: THREE.Object3D[],
     callbacks: VrControllerCallbacks,
   ) {
     this.renderer = renderer;
+    this.scene = scene;
+    this.camera = camera;
     this.vrRig = vrRig;
     this.pickTargets = pickTargets;
     this.callbacks = callbacks;
@@ -291,7 +297,7 @@ export class VrController {
     this.infoPanelTex = new THREE.CanvasTexture(this.infoPanelCanvas);
     this.infoPanelTex.colorSpace = THREE.SRGBColorSpace;
 
-    const panelGeo = new THREE.PlaneGeometry(2.3, 1.6);
+    const panelGeo = new THREE.PlaneGeometry(1.62, 1.13);
     const panelMat = new THREE.MeshBasicMaterial({
       map: this.infoPanelTex,
       transparent: true,
@@ -299,8 +305,9 @@ export class VrController {
       depthWrite: false,
     });
     this.infoPanelMesh = new THREE.Mesh(panelGeo, panelMat);
-    this.infoPanelMesh.position.set(1.42, 1.28, -2.55);
-    this.infoPanelMesh.rotation.set(-0.08, -0.45, 0);
+    this.infoPanelMesh.position.set(1.68, 1.44, -1.82);
+    this.infoPanelMesh.rotation.set(-0.06, -0.62, 0);
+    this.infoPanelMesh.renderOrder = 25;
     this.infoPanelMesh.visible = false;
     this.vrRig.add(this.infoPanelMesh);
 
@@ -320,6 +327,7 @@ export class VrController {
     this.helpPanelMesh = new THREE.Mesh(helpGeo, helpMat);
     this.helpPanelMesh.position.set(0, 1.38, -2.15);
     this.helpPanelMesh.rotation.set(-0.04, 0, 0);
+    this.helpPanelMesh.renderOrder = 30;
     this.helpPanelMesh.visible = false;
     this.vrRig.add(this.helpPanelMesh);
     this.updateLocale();
@@ -349,6 +357,7 @@ export class VrController {
     this.vrRig.rotation.set(0, 0, 0);
     this.flyTransition.active = false;
     this.focusedTarget = null;
+    this.anchorLocalYaw = null;
     this.infoPanelMesh.visible = false;
     this.labelsGroup.visible = this.labelsEnabled;
     this.resetButtonStates();
@@ -363,6 +372,7 @@ export class VrController {
     this.sessionActive = false;
     this.flyTransition.active = false;
     this.focusedTarget = null;
+    this.anchorLocalYaw = null;
     this.infoPanelMesh.visible = false;
     this.vrDetailsMode = false;
     this.setHelpVisible(false);
@@ -408,6 +418,9 @@ export class VrController {
 
   setTourState(active: boolean): void {
     this.tourActive = active;
+    if (active && this.anchorLocalYaw === null && this.isPresenting()) {
+      this.anchorLocalYaw = this.getHeadPoseInRig().localYaw;
+    }
     if (this.currentPanelBody && this.infoPanelMesh.visible) {
       this.redrawInfoPanel();
     }
@@ -431,24 +444,22 @@ export class VrController {
   }
 
   private getHeadPoseInRig(): { localPos: THREE.Vector3; localYaw: number } {
-    this.vrRig.updateMatrixWorld(true);
-    const xrCam = this.renderer.xr.getCamera() as unknown as THREE.Camera;
-
-    const worldPos = new THREE.Vector3();
-    xrCam.getWorldPosition(worldPos);
-    const localPos = this.vrRig.worldToLocal(worldPos);
-    if (!Number.isFinite(localPos.x) || !Number.isFinite(localPos.y) || !Number.isFinite(localPos.z) || localPos.y < 0.2) {
+    const localPos = this.camera.position.clone();
+    if (
+      !Number.isFinite(localPos.x) ||
+      !Number.isFinite(localPos.y) ||
+      !Number.isFinite(localPos.z) ||
+      localPos.y < 0.2
+    ) {
       localPos.set(0, 1.5, 0);
     }
 
-    const dir = new THREE.Vector3();
-    xrCam.getWorldDirection(dir);
-    dir.y = 0;
+    const localFwd = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
+    localFwd.y = 0;
     let localYaw = 0;
-    if (dir.lengthSq() > 0.0004) {
-      dir.normalize();
-      const worldYaw = Math.atan2(-dir.x, -dir.z);
-      localYaw = wrapAnglePi(worldYaw - this.vrRig.rotation.y);
+    if (localFwd.lengthSq() > 0.0004) {
+      localFwd.normalize();
+      localYaw = Math.atan2(-localFwd.x, -localFwd.z);
     }
 
     return { localPos, localYaw };
@@ -460,19 +471,21 @@ export class VrController {
     rightOffset: number,
     yOffset: number,
     yawTilt: number,
+    overrideLocalYaw?: number,
   ): void {
     const { localPos, localYaw } = this.getHeadPoseInRig();
-    const fwdX = -Math.sin(localYaw);
-    const fwdZ = -Math.cos(localYaw);
-    const rightX = Math.cos(localYaw);
-    const rightZ = -Math.sin(localYaw);
+    const useYaw = overrideLocalYaw ?? localYaw;
+    const fwdX = -Math.sin(useYaw);
+    const fwdZ = -Math.cos(useYaw);
+    const rightX = Math.cos(useYaw);
+    const rightZ = -Math.sin(useYaw);
 
     panel.position.set(
       localPos.x + fwdX * forwardDist + rightX * rightOffset,
       Math.max(0.9, localPos.y + yOffset),
       localPos.z + fwdZ * forwardDist + rightZ * rightOffset,
     );
-    panel.rotation.set(-0.06, localYaw + yawTilt, 0);
+    panel.rotation.set(-0.06, useYaw + yawTilt, 0);
   }
 
   private setHelpVisible(visible: boolean): void {
@@ -880,19 +893,23 @@ export class VrController {
     );
   }
 
-  focusBodyInVr(id: CelestialBodyId | null): void {
+  focusBodyInVr(id: CelestialBodyId | null, preserveAnchor = false): void {
     if (!this.isPresenting()) return;
 
     const { localPos, localYaw } = this.getHeadPoseInRig();
+    const refLocalYaw =
+      preserveAnchor && this.anchorLocalYaw !== null ? this.anchorLocalYaw : localYaw;
+    this.anchorLocalYaw = refLocalYaw;
 
     if (id === null) {
       this.focusedTarget = null;
       this.currentPanelBody = null;
       this.vrDetailsMode = false;
       this.infoPanelMesh.visible = false;
+      this.anchorLocalYaw = null;
 
       const desiredWorldYaw = 0;
-      const targetRigYaw = desiredWorldYaw - localYaw;
+      const targetRigYaw = desiredWorldYaw - refLocalYaw;
       const deltaRigYaw = wrapAnglePi(targetRigYaw - this.vrRig.rotation.y);
       const endRigYaw = this.vrRig.rotation.y + deltaRigYaw;
 
@@ -912,10 +929,11 @@ export class VrController {
     const target = this.callbacks.getBodyTarget(id);
     if (!target) return;
 
+    this.scene.updateMatrixWorld();
     this.focusedTarget = target;
     this.currentPanelBody = target.data;
     this.vrDetailsMode = false;
-    this.positionPanelRelativeToHead(this.infoPanelMesh, 2.55, 1.48, -0.08, -0.45);
+    this.positionPanelRelativeToHead(this.infoPanelMesh, 1.82, 1.68, -0.06, -0.62, refLocalYaw);
     this.infoPanelMesh.visible = true;
     this.redrawInfoPanel();
 
@@ -923,7 +941,7 @@ export class VrController {
     this.prevFocusPos.copy(this.currentFocusPos);
 
     const { visualRadius, id: bodyId } = target.data;
-    const dist = Math.max(visualRadius * (bodyId === 'saturn' ? 4.8 : 3.6), 2.3);
+    const dist = Math.max(visualRadius * (bodyId === 'saturn' ? 5.8 : 3.9), 3.0);
 
     let desiredEyeOffset: THREE.Vector3;
     if (this.currentFocusPos.lengthSq() > 0.01) {
@@ -940,7 +958,7 @@ export class VrController {
     }
 
     const desiredWorldYaw = Math.atan2(desiredEyeOffset.x, desiredEyeOffset.z);
-    const targetRigYaw = desiredWorldYaw - localYaw;
+    const targetRigYaw = desiredWorldYaw - refLocalYaw;
     const deltaRigYaw = wrapAnglePi(targetRigYaw - this.vrRig.rotation.y);
     const endRigYaw = this.vrRig.rotation.y + deltaRigYaw;
 
@@ -1039,7 +1057,7 @@ export class VrController {
       action === 'next'
         ? (idx + 1) % SOLAR_SYSTEM_BODIES.length
         : (idx - 1 + SOLAR_SYSTEM_BODIES.length) % SOLAR_SYSTEM_BODIES.length;
-    this.callbacks.onSelectBody(SOLAR_SYSTEM_BODIES[nextIdx].id);
+    this.callbacks.onSelectBody(SOLAR_SYSTEM_BODIES[nextIdx].id, true);
   }
 
   private handleThumbsticksAndButtons(deltaTime: number): void {
@@ -1077,6 +1095,7 @@ export class VrController {
           this.flyTransition.active = false;
           // Detach orbital lock when user manually flies away
           this.focusedTarget = null;
+          this.anchorLocalYaw = null;
           if (Math.abs(yAxis) > 0.15) {
             this.vrRig.position.addScaledVector(this.tempForward, -yAxis * flySpeed * deltaTime);
           }
@@ -1091,10 +1110,12 @@ export class VrController {
       } else if (source.handedness === 'right') {
         if (Math.abs(xAxis) > 0.15) {
           this.vrRig.rotation.y -= xAxis * 1.15 * deltaTime;
+          this.anchorLocalYaw = null;
         }
         if (Math.abs(yAxis) > 0.15) {
           this.flyTransition.active = false;
           this.focusedTarget = null;
+          this.anchorLocalYaw = null;
           this.vrRig.position.y += -yAxis * (flySpeed * 0.7) * deltaTime;
         }
         // Right controller buttons: A = Pause, B = Overview, Grip = Controls Help

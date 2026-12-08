@@ -39,7 +39,7 @@ export interface SolarSceneCallbacks {
   onSelectBody: (body: CelestialBodyData | null) => void;
   onLoadProgress?: (loaded: number, total: number) => void;
   onDateTick?: (date: Date) => void;
-  onVrSelectBody?: (id: CelestialBodyId | null) => void;
+  onVrSelectBody?: (id: CelestialBodyId | null, preserveAnchor?: boolean) => void;
   onVrTogglePause?: () => boolean;
   onVrToggleTour?: () => boolean;
   onVrToggleOrbits?: () => boolean;
@@ -192,14 +192,15 @@ export class SolarScene {
     this.vrController = new VrController(
       this.renderer,
       this.scene,
+      this.camera,
       this.vrRig,
       this.pickTargets,
       {
-        onSelectBody: (id) => {
+        onSelectBody: (id, preserveAnchor) => {
           if (this.callbacks.onVrSelectBody) {
-            this.callbacks.onVrSelectBody(id);
+            this.callbacks.onVrSelectBody(id, preserveAnchor);
           } else {
-            this.selectBody(id);
+            this.selectBody(id, { preserveVrAnchor: preserveAnchor });
           }
         },
         onTogglePause: () => this.callbacks.onVrTogglePause?.() ?? false,
@@ -318,13 +319,14 @@ export class SolarScene {
     }
   }
 
-  selectBody(id: CelestialBodyId | null): void {
+  selectBody(id: CelestialBodyId | null, options?: { preserveVrAnchor?: boolean }): void {
     const inVr = this.vrController.isPresenting();
+    const preserveAnchor = Boolean(options?.preserveVrAnchor);
 
     if (id === null) {
       this.selectedId = null;
       if (inVr) {
-        this.vrController.focusBodyInVr(null);
+        this.vrController.focusBodyInVr(null, preserveAnchor);
       } else {
         this.cameraController.resetOverview();
       }
@@ -338,7 +340,7 @@ export class SolarScene {
 
     if (id === 'sun') {
       if (inVr) {
-        this.vrController.focusBodyInVr('sun');
+        this.vrController.focusBodyInVr('sun', preserveAnchor);
       } else {
         const target: FocusTarget = {
           data: this.sunData,
@@ -354,7 +356,7 @@ export class SolarScene {
     if (!inst) return;
 
     if (inVr) {
-      this.vrController.focusBodyInVr(id);
+      this.vrController.focusBodyInVr(id, preserveAnchor);
     } else {
       const target: FocusTarget = {
         data: inst.data,
