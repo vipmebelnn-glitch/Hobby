@@ -335,19 +335,19 @@ export class ConstellationSystem {
         .multiplyScalar(SPHERE_RADIUS - 20);
 
       const canvas = document.createElement('canvas');
-      canvas.width = 320;
-      canvas.height = 56;
+      canvas.width = 768;
+      canvas.height = 144;
       const tex = new THREE.CanvasTexture(canvas);
       tex.colorSpace = THREE.SRGBColorSpace;
       const mat = new THREE.SpriteMaterial({
         map: tex,
         transparent: true,
-        opacity: 0.72,
+        opacity: 0.9,
         depthWrite: false,
       });
       const sprite = new THREE.Sprite(mat);
       sprite.position.copy(centroid);
-      sprite.scale.set(98, 17, 1);
+      sprite.scale.set(245, 46, 1);
       this.group.add(sprite);
       this.labelSprites.push({ def, sprite, canvas, tex });
     }
@@ -394,11 +394,14 @@ export class ConstellationSystem {
       if (!ctx) continue;
       ctx.clearRect(0, 0, entry.canvas.width, entry.canvas.height);
       const label = pickText(entry.def.name, locale);
-      ctx.font = '600 22px Inter, Segoe UI, system-ui, sans-serif';
+      ctx.font = '700 58px Inter, Segoe UI, system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = 'rgba(130, 206, 255, 0.85)';
-      ctx.fillText(label, entry.canvas.width / 2, entry.canvas.height / 2, entry.canvas.width - 16);
+      ctx.shadowColor = 'rgba(3, 8, 22, 0.92)';
+      ctx.shadowBlur = 12;
+      ctx.fillStyle = 'rgba(165, 224, 255, 0.95)';
+      ctx.fillText(label, entry.canvas.width / 2, entry.canvas.height / 2, entry.canvas.width - 28);
+      ctx.shadowBlur = 0;
       entry.tex.needsUpdate = true;
     }
   }

@@ -1,7 +1,10 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { normalizeTextForSpeech } from '../audio/VoiceGuide';
+import { computeVrFlightBasis } from '../scene/VrController';
 import {
   daysSinceJ2000,
   EARTH_ORBIT_DAYS,
@@ -256,5 +259,47 @@ describe('Solar System Data, Ephemeris & Localization', () => {
   it('includes Halley and Hale-Bopp comets with isComet flag', () => {
     const comets = SOLAR_SYSTEM_BODIES.filter((b) => b.isComet);
     expect(comets.map((b) => b.id)).toEqual(['halley', 'halebopp']);
+  });
+
+  it('computes VR free-flight forward/right vectors relative to rotated gaze', () => {
+    const fwd = new THREE.Vector3();
+    const right = new THREE.Vector3();
+
+    // Facing default -Z: forward = (0,0,-1), right = (1,0,0)
+    computeVrFlightBasis(0, new THREE.Vector3(0, 0, -1), fwd, right);
+    expect(fwd.x).toBeCloseTo(0, 5);
+    expect(fwd.z).toBeCloseTo(-1, 5);
+    expect(right.x).toBeCloseTo(1, 5);
+    expect(right.z).toBeCloseTo(0, 5);
+
+    // Turned 180 degrees (+Z): pushing forward moves toward +Z, right points toward -X
+    computeVrFlightBasis(Math.PI, new THREE.Vector3(0, -0.2, 0.98), fwd, right);
+    expect(fwd.x).toBeCloseTo(0, 5);
+    expect(fwd.z).toBeCloseTo(1, 5);
+    expect(right.x).toBeCloseTo(-1, 5);
+    expect(right.z).toBeCloseTo(0, 5);
+
+    // Looking straight up/down falls back cleanly to rigYawRad (-X when yaw = +PI/2)
+    computeVrFlightBasis(Math.PI / 2, new THREE.Vector3(0, 1, 0), fwd, right);
+    expect(fwd.x).toBeCloseTo(-1, 5);
+    expect(fwd.z).toBeCloseTo(0, 5);
+    expect(right.x).toBeCloseTo(0, 5);
+    expect(right.z).toBeCloseTo(-1, 5);
+  });
+
+  it('ships valid Russian neural MP3 narration files for all 26 bodies and normalizes speech text', () => {
+    for (const body of SOLAR_SYSTEM_BODIES) {
+      const mp3Path = path.resolve(currentDir, `../../public/audio/narration/ru/${body.id}.mp3`);
+      const buf = readFileSync(mp3Path);
+      expect(buf.length).toBeGreaterThan(10000);
+      const isId3 = buf[0] === 0x49 && buf[1] === 0x44 && buf[2] === 0x33;
+      const isMpegSync = buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0;
+      expect(isId3 || isMpegSync).toBe(true);
+    }
+
+    const spokenRu = normalizeTextForSpeech('−180 °C, скорость 400 км/ч, МКС', 'ru');
+    expect(spokenRu).toContain('минус 180 градусов Цельсия');
+    expect(spokenRu).toContain('400 километров в час');
+    expect(spokenRu).toContain('Эм Ка Эс');
   });
 });

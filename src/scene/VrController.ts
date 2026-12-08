@@ -17,6 +17,22 @@ export async function checkVrSupported(): Promise<boolean> {
   }
 }
 
+export function computeVrFlightBasis(
+  rigYawRad: number,
+  headWorldDir: THREE.Vector3,
+  outForward: THREE.Vector3,
+  outRight: THREE.Vector3,
+): void {
+  outForward.set(headWorldDir.x, 0, headWorldDir.z);
+  if (outForward.lengthSq() > 0.0001) {
+    outForward.normalize();
+  } else {
+    outForward.set(-Math.sin(rigYawRad), 0, -Math.cos(rigYawRad)).normalize();
+  }
+  // Cross product of horizontal forward (fx, 0, fz) with world up (0, 1, 0) = (-fz, 0, fx)
+  outRight.set(-outForward.z, 0, outForward.x);
+}
+
 export interface VrBodyTarget {
   data: CelestialBodyData;
   displayRadius?: number;
@@ -1338,15 +1354,10 @@ export class VrController {
     const session = this.renderer.xr.getSession();
     if (!session) return;
 
-    const xrCam = this.renderer.xr.getCamera() as unknown as THREE.Camera;
-    xrCam.getWorldDirection(this.tempForward);
-    this.tempForward.y = 0;
-    if (this.tempForward.lengthSq() > 0.0001) {
-      this.tempForward.normalize();
-    } else {
-      this.tempForward.set(0, 0, -1);
-    }
-    this.tempRight.crossVectors(this.tempForward, new THREE.Vector3(0, 1, 0)).normalize();
+    let leftX = 0;
+    let leftY = 0;
+    let rightX = 0;
+    let rightY = 0;
 
     let pausePressed = false;
     let overviewPressed = false;
@@ -1365,33 +1376,15 @@ export class VrController {
       const yAxis = gp.axes[3] ?? gp.axes[1] ?? 0;
 
       if (source.handedness === 'left') {
-        if (Math.abs(xAxis) > 0.15 || Math.abs(yAxis) > 0.15) {
-          this.flyTransition.active = false;
-          // Detach orbital lock when user manually flies away
-          this.focusedTarget = null;
-          this.anchorLocalYaw = null;
-          if (Math.abs(yAxis) > 0.15) {
-            this.vrRig.position.addScaledVector(this.tempForward, -yAxis * flySpeed * deltaTime);
-          }
-          if (Math.abs(xAxis) > 0.15) {
-            this.vrRig.position.addScaledVector(this.tempRight, xAxis * flySpeed * deltaTime);
-          }
-        }
+        if (Math.abs(xAxis) > Math.abs(leftX)) leftX = xAxis;
+        if (Math.abs(yAxis) > Math.abs(leftY)) leftY = yAxis;
         // Left controller buttons: X = Tour, Y = Orbits, Grip = Labels
         if (gp.buttons[4]?.pressed) tourPressed = true;
         if (gp.buttons[5]?.pressed) orbitsPressed = true;
         if (gp.buttons[1]?.pressed) labelsPressed = true;
       } else if (source.handedness === 'right') {
-        if (Math.abs(xAxis) > 0.15) {
-          this.vrRig.rotation.y -= xAxis * 1.15 * deltaTime;
-          this.anchorLocalYaw = null;
-        }
-        if (Math.abs(yAxis) > 0.15) {
-          this.flyTransition.active = false;
-          this.focusedTarget = null;
-          this.anchorLocalYaw = null;
-          this.vrRig.position.y += -yAxis * (flySpeed * 0.7) * deltaTime;
-        }
+        if (Math.abs(xAxis) > Math.abs(rightX)) rightX = xAxis;
+        if (Math.abs(yAxis) > Math.abs(rightY)) rightY = yAxis;
         // Right controller buttons: A = Pause, B = Overview, Grip = Controls Help
         if (gp.buttons[4]?.pressed) pausePressed = true;
         if (gp.buttons[5]?.pressed) overviewPressed = true;
@@ -1401,6 +1394,36 @@ export class VrController {
         if (gp.buttons[5]?.pressed) overviewPressed = true;
         if (gp.buttons[1]?.pressed) tourPressed = true;
       }
+    }
+
+    if (Math.abs(rightX) > 0.15) {
+      this.vrRig.rotation.y -= rightX * 1.15 * deltaTime;
+      this.anchorLocalYaw = null;
+    }
+
+    // Read world gaze from camera (child of vrRig) instead of xr.getCamera() whose matrixWorld omits vrRig rotation
+    this.vrRig.updateMatrixWorld(true);
+    this.camera.getWorldDirection(this.tempVec);
+    computeVrFlightBasis(this.vrRig.rotation.y, this.tempVec, this.tempForward, this.tempRight);
+
+    if (Math.abs(leftX) > 0.15 || Math.abs(leftY) > 0.15) {
+      this.flyTransition.active = false;
+      // Detach orbital lock when user manually flies away
+      this.focusedTarget = null;
+      this.anchorLocalYaw = null;
+      if (Math.abs(leftY) > 0.15) {
+        this.vrRig.position.addScaledVector(this.tempForward, -leftY * flySpeed * deltaTime);
+      }
+      if (Math.abs(leftX) > 0.15) {
+        this.vrRig.position.addScaledVector(this.tempRight, leftX * flySpeed * deltaTime);
+      }
+    }
+
+    if (Math.abs(rightY) > 0.15) {
+      this.flyTransition.active = false;
+      this.focusedTarget = null;
+      this.anchorLocalYaw = null;
+      this.vrRig.position.y += -rightY * (flySpeed * 0.7) * deltaTime;
     }
 
     if (pausePressed && !this.prevPausePressed) {
