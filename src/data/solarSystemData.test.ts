@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { normalizeTextForSpeech } from '../audio/VoiceGuide';
 import { computeVrFlightBasis } from '../scene/VrController';
+import { TourController } from '../ui/TourController';
 import {
   daysSinceJ2000,
   EARTH_ORBIT_DAYS,
@@ -301,5 +302,42 @@ describe('Solar System Data, Ephemeris & Localization', () => {
     expect(spokenRu).toContain('минус 180 градусов Цельсия');
     expect(spokenRu).toContain('400 километров в час');
     expect(spokenRu).toContain('Эм Ка Эс');
+  });
+
+  it('waits for full voice narration to finish during Auto-Tour before advancing', () => {
+    const visitedSilent: string[] = [];
+    const silentTour = new TourController({
+      onVisitBody: (id) => visitedSilent.push(id),
+      onStateChange: () => {},
+      onProgress: () => {},
+      isWaitingForNarration: () => false,
+    });
+    silentTour.start();
+    expect(visitedSilent).toEqual(['sun']);
+    silentTour.update(8.5);
+    expect(visitedSilent).toEqual(['sun', 'mercury']);
+
+    const visitedVoiced: string[] = [];
+    let speaking = true;
+    const voicedTour = new TourController({
+      onVisitBody: (id) => visitedVoiced.push(id),
+      onStateChange: () => {},
+      onProgress: () => {},
+      isWaitingForNarration: () => speaking,
+      getNarrationProgress: () => (speaking ? 0.5 : null),
+    });
+    voicedTour.start();
+    expect(visitedVoiced).toEqual(['sun']);
+    // Still speaking at 10s and 25s -> must NOT cut off narration
+    voicedTour.update(10);
+    voicedTour.update(15);
+    expect(visitedVoiced).toEqual(['sun']);
+
+    // Narration finishes -> brief pause (< 1.6s), then advances cleanly
+    speaking = false;
+    voicedTour.update(1.0);
+    expect(visitedVoiced).toEqual(['sun']);
+    voicedTour.update(0.7);
+    expect(visitedVoiced).toEqual(['sun', 'mercury']);
   });
 });

@@ -133,10 +133,15 @@ function bootstrap(): void {
     onStateChange: (active) => {
       hud.setTourUI(active);
       scene?.syncVrTourState(active);
+      if (!active) {
+        voice.stop();
+      }
     },
     onProgress: (progress) => {
       hud.setTourProgress(progress);
     },
+    isWaitingForNarration: () => voice.isSpeaking(),
+    getNarrationProgress: () => voice.getPlaybackProgress(),
   });
 
   const selectBodyManual = (id: CelestialBodyId | null, preserveVrAnchor = false): void => {

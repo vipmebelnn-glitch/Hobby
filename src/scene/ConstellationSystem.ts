@@ -347,7 +347,7 @@ export class ConstellationSystem {
       });
       const sprite = new THREE.Sprite(mat);
       sprite.position.copy(centroid);
-      sprite.scale.set(245, 46, 1);
+      sprite.scale.set(164, 31, 1);
       this.group.add(sprite);
       this.labelSprites.push({ def, sprite, canvas, tex });
     }

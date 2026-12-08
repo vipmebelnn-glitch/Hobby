@@ -151,6 +151,13 @@ export class VoiceGuide {
     return this.speaking ? this.activeBodyId : null;
   }
 
+  getPlaybackProgress(): number | null {
+    if (!this.speaking || !this.audioEl) return null;
+    const dur = this.audioEl.duration;
+    if (!Number.isFinite(dur) || dur <= 0) return null;
+    return Math.min(1, Math.max(0, this.audioEl.currentTime / dur));
+  }
+
   private pickVoice(locale: 'ru' | 'en'): SpeechSynthesisVoice | null {
     const voices =
       this.cachedVoices.length > 0
