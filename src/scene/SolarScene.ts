@@ -166,8 +166,8 @@ export class SolarScene {
     this.comets = new CometSystem();
     this.scene.add(this.comets.group);
 
-    // 5. Set real J2000 ephemeris angles for today
-    this.setSimulationDate(new Date());
+    // 5. Set real J2000 ephemeris angles for today without firing UI callbacks during construction
+    this.setSimulationDate(new Date(), false);
 
     this.bindEvents();
   }
@@ -300,7 +300,7 @@ export class SolarScene {
     return this.orbitsVisible;
   }
 
-  setSimulationDate(date: Date): void {
+  setSimulationDate(date: Date, notify = true): void {
     this.simDate = new Date(date.getTime());
     for (const inst of this.planets.values()) {
       inst.orbitAngle = getBodyOrbitalAngleRad(inst.data.id, this.simDate);
@@ -312,7 +312,9 @@ export class SolarScene {
       inst.prevWorldPos.copy(inst.worldPos);
     }
     this.lastReportedDayKey = this.simDate.toISOString().slice(0, 10);
-    this.callbacks.onDateTick?.(this.simDate);
+    if (notify) {
+      this.callbacks.onDateTick?.(this.simDate);
+    }
   }
 
   getSimulationDate(): Date {

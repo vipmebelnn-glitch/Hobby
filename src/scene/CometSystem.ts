@@ -212,7 +212,7 @@ export class CometSystem {
       }
 
       c.headGroup.position.set(x, 0, z);
-      c.headGroup.updateMatrixWorld();
+      c.orbitGroup.updateMatrixWorld(true);
       c.headGroup.getWorldPosition(c.worldPos);
 
       const distToSun = Math.max(8, c.worldPos.length());

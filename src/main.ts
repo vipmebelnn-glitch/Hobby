@@ -74,10 +74,11 @@ function bootstrap(): void {
   const fallbackTimer = window.setTimeout(hideLoadingScreen, 3500);
 
   const ambient = new CosmicAmbient();
+  let scene: SolarScene | null = null;
 
   const tour = new TourController({
     onVisitBody: (id) => {
-      scene.selectBody(id);
+      scene?.selectBody(id);
     },
     onStateChange: (active) => {
       hud.setTourUI(active);
@@ -89,7 +90,7 @@ function bootstrap(): void {
 
   const selectBodyManual = (id: CelestialBodyId | null): void => {
     tour.stop();
-    scene.selectBody(id);
+    scene?.selectBody(id);
   };
 
   const infoPanel = new InfoPanel(infoPanelEl, {
@@ -106,35 +107,6 @@ function bootstrap(): void {
     selectBodyManual(id);
   });
 
-  const scene = new SolarScene(canvasContainer, {
-    onSelectBody: (body) => {
-      if (body) {
-        infoPanel.show(body);
-        labels.setSelected(body.id);
-        hud.setSelectedBody(body.id);
-        hud.dismissHint();
-        const depth = Math.min(1, body.orbitRadius / 126);
-        ambient.setFocusDepth(depth);
-      } else {
-        infoPanel.hide();
-        labels.setSelected(null);
-        hud.setSelectedBody(null);
-        ambient.setFocusDepth(0.2);
-      }
-    },
-    onLoadProgress: (loaded, total) => {
-      const pct = total > 0 ? Math.min(100, Math.round((loaded / total) * 100)) : 100;
-      loadingBarFill.style.width = `${Math.max(12, pct)}%`;
-      if (loaded >= total && total > 0) {
-        window.clearTimeout(fallbackTimer);
-        hideLoadingScreen();
-      }
-    },
-    onDateTick: (date) => {
-      hud.setSimDateUI(date);
-    },
-  });
-
   const hud = new HudController({
     onTogglePause: () => {
       paused = !paused;
@@ -144,8 +116,8 @@ function bootstrap(): void {
       simSpeed = speed;
     },
     onToggleOrbits: () => {
-      const next = !scene.getOrbitsVisible();
-      scene.setOrbitsVisible(next);
+      const next = !(scene?.getOrbitsVisible() ?? true);
+      scene?.setOrbitsVisible(next);
       return next;
     },
     onToggleLabels: () => {
@@ -173,7 +145,7 @@ function bootstrap(): void {
     },
     onDateChange: (date) => {
       tour.stop();
-      scene.setSimulationDate(date);
+      scene?.setSimulationDate(date);
     },
     onSelectBody: (id) => {
       selectBodyManual(id);
@@ -184,17 +156,47 @@ function bootstrap(): void {
     },
   });
 
-  hud.setSimDateUI(scene.getSimulationDate());
+  const activeScene = new SolarScene(canvasContainer, {
+    onSelectBody: (body) => {
+      if (body) {
+        infoPanel.show(body);
+        labels.setSelected(body.id);
+        hud.setSelectedBody(body.id);
+        hud.dismissHint();
+        const depth = Math.min(1, body.orbitRadius / 126);
+        ambient.setFocusDepth(depth);
+      } else {
+        infoPanel.hide();
+        labels.setSelected(null);
+        hud.setSelectedBody(null);
+        ambient.setFocusDepth(0.2);
+      }
+    },
+    onLoadProgress: (loaded, total) => {
+      const pct = total > 0 ? Math.min(100, Math.round((loaded / total) * 100)) : 100;
+      loadingBarFill.style.width = `${Math.max(12, pct)}%`;
+      if (loaded >= total && total > 0) {
+        window.clearTimeout(fallbackTimer);
+        hideLoadingScreen();
+      }
+    },
+    onDateTick: (date) => {
+      hud.setSimDateUI(date);
+    },
+  });
+  scene = activeScene;
+
+  hud.setSimDateUI(activeScene.getSimulationDate());
 
   window.__SOLAR_APP__ = {
     getState: () => ({
       paused,
       speed: simSpeed,
-      selectedId: scene.getSelectedId(),
-      orbitsVisible: scene.getOrbitsVisible(),
+      selectedId: activeScene.getSelectedId(),
+      orbitsVisible: activeScene.getOrbitsVisible(),
       labelsVisible: labels.isVisible(),
       tourActive: tour.isActive(),
-      simDateIso: scene.getSimulationDate().toISOString().slice(0, 10),
+      simDateIso: activeScene.getSimulationDate().toISOString().slice(0, 10),
       locale: getLocale(),
     }),
     selectBody: (id) => {
@@ -205,7 +207,7 @@ function bootstrap(): void {
     setSimDate: (isoDate) => {
       const parsed = new Date(`${isoDate}T12:00:00Z`);
       if (!Number.isNaN(parsed.getTime())) {
-        scene.setSimulationDate(parsed);
+        activeScene.setSimulationDate(parsed);
         hud.setSimDateUI(parsed);
       }
     },
@@ -223,8 +225,8 @@ function bootstrap(): void {
     lastTime = now;
 
     if (document.hidden) {
-      scene.update(0, simSpeed, paused);
-      labels.updatePositions(scene.getProjectedBodies());
+      activeScene.update(0, simSpeed, paused);
+      labels.updatePositions(activeScene.getProjectedBodies());
       return;
     }
 
@@ -232,8 +234,8 @@ function bootstrap(): void {
     smoothedDt = smoothedDt === 0 ? clamped : smoothedDt * 0.85 + clamped * 0.15;
 
     tour.update(smoothedDt);
-    scene.update(smoothedDt, simSpeed, paused);
-    labels.updatePositions(scene.getProjectedBodies());
+    activeScene.update(smoothedDt, simSpeed, paused);
+    labels.updatePositions(activeScene.getProjectedBodies());
   };
 
   document.addEventListener('visibilitychange', () => {
@@ -248,7 +250,7 @@ function bootstrap(): void {
     tour.stop();
     hud.dispose();
     ambient.dispose();
-    scene.dispose();
+    activeScene.dispose();
   });
 
   rafId = window.requestAnimationFrame(animate);
