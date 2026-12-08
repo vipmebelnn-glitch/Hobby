@@ -93,6 +93,8 @@ function bootstrap(): void {
 
   const ambient = new CosmicAmbient();
   let scene: SolarScene | null = null;
+  let audioInteracted = false;
+  let cleanupAutoStart: (() => void) | null = null;
 
   const tour = new TourController({
     onVisitBody: (id) => {
@@ -150,6 +152,8 @@ function bootstrap(): void {
       selectBodyManual(null);
     },
     onToggleSound: async () => {
+      audioInteracted = true;
+      cleanupAutoStart?.();
       return ambient.toggle();
     },
     onVolumeChange: (volume) => {
@@ -159,6 +163,8 @@ function bootstrap(): void {
       return ambient.useDefaultTrack();
     },
     onLoadCustomAudio: async (file) => {
+      audioInteracted = true;
+      cleanupAutoStart?.();
       return ambient.loadCustomFile(file);
     },
     onDateChange: (date) => {
@@ -218,6 +224,43 @@ function bootstrap(): void {
 
   hud.setSimDateUI(activeScene.getSimulationDate());
   hud.setQualityUI(activeScene.getTextureQuality());
+
+  // Enable cosmic ambient by default; if browser blocks autoplay, unlock on first user gesture
+  const attachAutoStartUnlock = (): void => {
+    const onFirstGesture = (e: Event): void => {
+      const target = e.target as HTMLElement | null;
+      cleanupAutoStart?.();
+      if (target?.closest('#btn-sound') || audioInteracted) {
+        return;
+      }
+      audioInteracted = true;
+      void ambient.tryAutoStart().then((ok) => {
+        if (ok) {
+          hud.setSoundUI(true);
+        }
+      });
+    };
+
+    window.addEventListener('click', onFirstGesture, { capture: true, passive: true });
+    window.addEventListener('touchend', onFirstGesture, { capture: true, passive: true });
+    window.addEventListener('keydown', onFirstGesture, { capture: true, passive: true });
+
+    cleanupAutoStart = () => {
+      window.removeEventListener('click', onFirstGesture, true);
+      window.removeEventListener('touchend', onFirstGesture, true);
+      window.removeEventListener('keydown', onFirstGesture, true);
+      cleanupAutoStart = null;
+    };
+  };
+
+  void ambient.tryAutoStart().then((started) => {
+    if (audioInteracted) return;
+    if (started) {
+      hud.setSoundUI(true);
+    } else {
+      attachAutoStartUnlock();
+    }
+  });
 
   window.__SOLAR_APP__ = {
     getState: () => ({
@@ -279,6 +322,7 @@ function bootstrap(): void {
 
   window.addEventListener('beforeunload', () => {
     window.cancelAnimationFrame(rafId);
+    cleanupAutoStart?.();
     tour.stop();
     hud.dispose();
     ambient.dispose();

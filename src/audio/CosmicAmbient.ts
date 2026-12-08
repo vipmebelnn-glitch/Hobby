@@ -22,7 +22,7 @@ export class CosmicAmbient {
     this.audio = new Audio();
     this.audio.src = DEFAULT_TRACK_URL;
     this.audio.loop = true;
-    this.audio.preload = 'none';
+    this.audio.preload = 'metadata';
     this.audio.volume = 0;
   }
 
@@ -59,9 +59,23 @@ export class CosmicAmbient {
     this.playing = true;
     if (this.audio.paused) {
       this.audio.volume = 0;
-      await this.audio.play();
+      try {
+        await this.audio.play();
+      } catch (err) {
+        this.playing = false;
+        throw err;
+      }
     }
     this.fadeVolumeTo(this.volume, 1600);
+  }
+
+  async tryAutoStart(): Promise<boolean> {
+    try {
+      await this.start();
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   pause(): void {
