@@ -128,9 +128,10 @@
           <button
             id="btn-vr"
             type="button"
-            class="glass-btn vr-btn is-hidden"
+            class="glass-btn vr-btn is-unavailable"
             aria-pressed="false"
-            title="Войти в VR (Quest / WebXR)"
+            aria-expanded="false"
+            title="Откройте в VR-шлеме по HTTPS"
           >
             <svg viewBox="0 0 24 24" class="btn-icon" aria-hidden="true">
               <path
@@ -205,6 +206,29 @@
         </button>
         <div id="audio-license-note" class="popover-hint">Музыка: Stellardrone — Eternity (CC BY 3.0)</div>
         <input id="audio-file-input" type="file" accept="audio/*" class="is-hidden" />
+      </div>
+
+      <!-- VR Info Popover (shown when WebXR headset is not available) -->
+      <div id="vr-popover" class="hud-popover vr-popover glass-panel is-hidden" role="dialog" aria-label="VR mode info">
+        <div id="vr-popover-title" class="popover-title">VR-режим (WebXR)</div>
+        <div id="vr-popover-text" class="vr-popover-text">
+          Откройте эту страницу в браузере VR-шлема (например, Meta Quest 3) по HTTPS, чтобы войти в 360° VR и летать между планетами.
+        </div>
+        <a
+          id="vr-https-link"
+          class="vr-popover-link"
+          href="https://vipmebelnn-glitch.github.io/Solar-System-3D/"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          https://vipmebelnn-glitch.github.io/Solar-System-3D/
+        </a>
+        <button type="button" id="btn-vr-copy" class="popover-chip vr-copy-btn">
+          Скопировать HTTPS-ссылку
+        </button>
+        <div id="vr-popover-hint" class="popover-hint">
+          В шлеме кнопка VR станет активной автоматически. Поддерживается Meta Quest Browser и WebXR.
+        </div>
       </div>
 
       <!-- Subtle Hint Pill -->

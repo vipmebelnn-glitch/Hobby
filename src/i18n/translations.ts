@@ -47,6 +47,18 @@ const UI_STRINGS = {
   qualityTooltip: { ru: 'Качество текстур (4K / 2K)', en: 'Texture quality (4K / 2K)' },
   vrEnter: { ru: 'Войти в VR (Quest / WebXR)', en: 'Enter VR (Quest / WebXR)' },
   vrExit: { ru: 'Выйти из VR', en: 'Exit VR' },
+  vrUnavailableTooltip: { ru: 'Откройте в VR-шлеме по HTTPS', en: 'Open in a VR headset over HTTPS' },
+  vrPopoverTitle: { ru: 'VR-режим (WebXR)', en: 'VR Mode (WebXR)' },
+  vrUnavailableMessage: {
+    ru: 'Откройте эту страницу в браузере VR-шлема (например, Meta Quest 3) по HTTPS, чтобы войти в 360° VR и летать между планетами.',
+    en: 'Open this page in a VR headset browser (e.g. Meta Quest 3) over HTTPS to enter 360° VR and fly among the planets.',
+  },
+  vrPopoverHint: {
+    ru: 'В шлеме кнопка VR станет активной автоматически. Поддерживается Meta Quest Browser и WebXR.',
+    en: 'The VR button activates automatically inside a headset. Supports Meta Quest Browser & WebXR.',
+  },
+  vrCopyLink: { ru: 'Скопировать HTTPS-ссылку', en: 'Copy HTTPS Link' },
+  vrLinkCopied: { ru: 'Ссылка скопирована ✓', en: 'Link copied ✓' },
   close: { ru: 'Закрыть', en: 'Close' },
   prevBody: { ru: 'Назад', en: 'Prev' },
   nextBody: { ru: 'Далее', en: 'Next' },

@@ -29,6 +29,7 @@ export interface HudCallbacks {
 
 const MIN_SPEED = 0.1;
 const MAX_SPEED = 25;
+const DEFAULT_VR_HTTPS_URL = 'https://vipmebelnn-glitch.github.io/Solar-System-3D/';
 
 export function sliderToSpeed(sliderVal: number): number {
   const ratio = Math.min(1, Math.max(0, sliderVal / 100));
@@ -88,6 +89,12 @@ export class HudController {
   private readonly overviewBtn = document.getElementById('btn-overview') as HTMLButtonElement;
   private readonly labelOverviewEl = document.getElementById('label-overview')!;
   private readonly vrBtn = document.getElementById('btn-vr') as HTMLButtonElement;
+  private readonly vrPopover = document.getElementById('vr-popover')!;
+  private readonly vrPopoverTitleEl = document.getElementById('vr-popover-title')!;
+  private readonly vrPopoverTextEl = document.getElementById('vr-popover-text')!;
+  private readonly vrHttpsLinkEl = document.getElementById('vr-https-link') as HTMLAnchorElement;
+  private readonly vrCopyBtn = document.getElementById('btn-vr-copy') as HTMLButtonElement;
+  private readonly vrPopoverHintEl = document.getElementById('vr-popover-hint')!;
   private readonly qualityBtn = document.getElementById('btn-quality') as HTMLButtonElement;
   private readonly langBtn = document.getElementById('btn-lang') as HTMLButtonElement;
 
@@ -116,6 +123,8 @@ export class HudController {
   private tourActive = false;
   private currentSimDate = new Date();
   private customTrackName: string | null = null;
+  private vrSupported = false;
+  private vrCopyResetTimer: number | null = null;
 
   constructor(callbacks: HudCallbacks) {
     this.callbacks = callbacks;
@@ -270,13 +279,39 @@ export class HudController {
       });
     }
 
-    this.vrBtn.addEventListener('click', async () => {
+    this.vrBtn.addEventListener('click', async (e) => {
+      if (!this.vrSupported) {
+        e.stopPropagation();
+        const willOpen = this.vrPopover.classList.contains('is-hidden');
+        this.closePopovers();
+        if (willOpen) {
+          this.vrPopover.classList.remove('is-hidden');
+          this.vrBtn.setAttribute('aria-expanded', 'true');
+        }
+        return;
+      }
+
+      this.closePopovers();
       try {
         const active = await this.callbacks.onToggleVr();
         this.setVrActive(active);
       } catch {
         // Ignore cancelled or unsupported WebXR session requests
       }
+    });
+
+    this.vrCopyBtn.addEventListener('click', async () => {
+      const copied = await this.copyTextToClipboard(this.getVrHttpsUrl());
+      if (!copied) return;
+
+      this.vrCopyBtn.textContent = t('vrLinkCopied');
+      if (this.vrCopyResetTimer !== null) {
+        window.clearTimeout(this.vrCopyResetTimer);
+      }
+      this.vrCopyResetTimer = window.setTimeout(() => {
+        this.vrCopyResetTimer = null;
+        this.vrCopyBtn.textContent = t('vrCopyLink');
+      }, 2000);
     });
 
     this.qualityBtn.addEventListener('click', () => {
@@ -304,8 +339,9 @@ export class HudController {
 
     const insideDate = this.datePopover.contains(target) || this.dateBtn.contains(target);
     const insideAudio = this.audioPopover.contains(target) || this.audioMenuBtn.contains(target);
+    const insideVr = this.vrPopover.contains(target) || this.vrBtn.contains(target);
 
-    if (!insideDate && !insideAudio) {
+    if (!insideDate && !insideAudio && !insideVr) {
       this.closePopovers();
     }
   };
@@ -313,8 +349,10 @@ export class HudController {
   closePopovers(): void {
     this.datePopover.classList.add('is-hidden');
     this.audioPopover.classList.add('is-hidden');
+    this.vrPopover.classList.add('is-hidden');
     this.dateBtn.setAttribute('aria-expanded', 'false');
     this.audioMenuBtn.setAttribute('aria-expanded', 'false');
+    this.vrBtn.setAttribute('aria-expanded', 'false');
   }
 
   private onKeyDown = (e: KeyboardEvent): void => {
@@ -435,14 +473,64 @@ export class HudController {
     this.tourProgressFillEl.style.width = `${Math.round(progress0to1 * 100)}%`;
   }
 
+  private getVrHttpsUrl(): string {
+    return window.location.protocol === 'https:' ? window.location.href : DEFAULT_VR_HTTPS_URL;
+  }
+
+  private async copyTextToClipboard(text: string): Promise<boolean> {
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch {
+        // Fallback below for restricted or non-HTTPS origins
+      }
+    }
+
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    textarea.style.pointerEvents = 'none';
+    document.body.appendChild(textarea);
+    textarea.select();
+
+    let copied = false;
+    try {
+      copied = document.execCommand('copy');
+    } catch {
+      copied = false;
+    } finally {
+      document.body.removeChild(textarea);
+    }
+    return copied;
+  }
+
+  private updateVrButtonTitle(locale = getLocale()): void {
+    if (!this.vrSupported) {
+      this.vrBtn.title = t('vrUnavailableTooltip', locale);
+      return;
+    }
+    this.vrBtn.title = this.vrBtn.classList.contains('is-active')
+      ? t('vrExit', locale)
+      : t('vrEnter', locale);
+  }
+
   setVrSupported(supported: boolean): void {
-    this.vrBtn.classList.toggle('is-hidden', !supported);
+    this.vrSupported = supported;
+    this.vrBtn.classList.toggle('is-unavailable', !supported);
+    if (supported) {
+      this.vrPopover.classList.add('is-hidden');
+      this.vrBtn.setAttribute('aria-expanded', 'false');
+    }
+    this.updateVrButtonTitle();
   }
 
   setVrActive(active: boolean): void {
     this.vrBtn.classList.toggle('is-active', active);
     this.vrBtn.setAttribute('aria-pressed', String(active));
-    this.vrBtn.title = active ? t('vrExit') : t('vrEnter');
+    this.updateVrButtonTitle();
   }
 
   setQualityUI(quality: TextureQuality): void {
@@ -509,9 +597,16 @@ export class HudController {
     this.labelsBtn.title = `${t('labels', locale)} (L)`;
     this.labelOverviewEl.textContent = t('overview', locale);
     this.overviewBtn.title = `${t('overview', locale)} (Esc)`;
-    this.vrBtn.title = this.vrBtn.classList.contains('is-active')
-      ? t('vrExit', locale)
-      : t('vrEnter', locale);
+    this.updateVrButtonTitle(locale);
+    this.vrPopoverTitleEl.textContent = t('vrPopoverTitle', locale);
+    this.vrPopoverTextEl.textContent = t('vrUnavailableMessage', locale);
+    this.vrPopoverHintEl.textContent = t('vrPopoverHint', locale);
+    const httpsUrl = this.getVrHttpsUrl();
+    this.vrHttpsLinkEl.href = httpsUrl;
+    this.vrHttpsLinkEl.textContent = httpsUrl;
+    if (this.vrCopyResetTimer === null) {
+      this.vrCopyBtn.textContent = t('vrCopyLink', locale);
+    }
     this.qualityBtn.title = t('qualityTooltip', locale);
     this.langBtn.textContent = t('langSwitch', locale);
     this.langBtn.title = t('langTooltip', locale);
@@ -531,5 +626,9 @@ export class HudController {
   dispose(): void {
     document.removeEventListener('pointerdown', this.onDocumentPointerDown);
     window.removeEventListener('keydown', this.onKeyDown);
+    if (this.vrCopyResetTimer !== null) {
+      window.clearTimeout(this.vrCopyResetTimer);
+      this.vrCopyResetTimer = null;
+    }
   }
 }
