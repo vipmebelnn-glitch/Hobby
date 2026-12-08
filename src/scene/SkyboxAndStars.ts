@@ -1,0 +1,133 @@
+import * as THREE from 'three';
+import type { TextureLoaderSafe } from './TextureLoaderSafe';
+
+export interface SkyboxHandle {
+  group: THREE.Group;
+  update: (elapsedTime: number) => void;
+  dispose: () => void;
+}
+
+const STAR_VERTEX_SHADER = /* glsl */ `
+  attribute float aSize;
+  attribute float aPhase;
+  uniform float uTime;
+  uniform float uPixelRatio;
+  varying vec3 vColor;
+  varying float vTwinkle;
+
+  void main() {
+    vColor = color;
+    vTwinkle = 0.68 + 0.32 * sin(uTime * 0.9 + aPhase);
+    vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+    gl_PointSize = clamp(aSize * uPixelRatio * (380.0 / -mvPosition.z), 1.0, 9.0);
+    gl_Position = projectionMatrix * mvPosition;
+  }
+`;
+
+const STAR_FRAGMENT_SHADER = /* glsl */ `
+  varying vec3 vColor;
+  varying float vTwinkle;
+
+  void main() {
+    float dist = length(gl_PointCoord - vec2(0.5));
+    if (dist > 0.5) discard;
+    float alpha = smoothstep(0.5, 0.04, dist) * vTwinkle;
+    gl_FragColor = vec4(vColor, alpha);
+  }
+`;
+
+export function createSkyboxAndStars(
+  loader: TextureLoaderSafe,
+  isMobile: boolean,
+): SkyboxHandle {
+  const group = new THREE.Group();
+
+  // 1. Milky Way background sphere (tilted ~60.2 deg relative to the ecliptic)
+  const skyGeo = new THREE.SphereGeometry(900, 64, 48);
+  const milkyWayTex = loader.load('textures/2k_stars_milky_way.jpg', {
+    srgb: true,
+    fallbackColor: '#050814',
+    accentColor: '#121b38',
+  });
+  const skyMat = new THREE.MeshBasicMaterial({
+    map: milkyWayTex,
+    side: THREE.BackSide,
+    depthWrite: false,
+    color: new THREE.Color('#c2d0ee'),
+  });
+  const skyMesh = new THREE.Mesh(skyGeo, skyMat);
+  skyMesh.rotation.z = THREE.MathUtils.degToRad(60.2);
+  skyMesh.rotation.x = THREE.MathUtils.degToRad(22);
+  group.add(skyMesh);
+
+  // 2. 3D spectral twinkling starfield
+  const starCount = isMobile ? 2200 : 4000;
+  const positions = new Float32Array(starCount * 3);
+  const colors = new Float32Array(starCount * 3);
+  const sizes = new Float32Array(starCount);
+  const phases = new Float32Array(starCount);
+
+  const spectralPalette = [
+    new THREE.Color('#b6d4ff'), // O/B blue-white
+    new THREE.Color('#eef4ff'), // A white
+    new THREE.Color('#fff4dc'), // G pale gold
+    new THREE.Color('#ffd3a6'), // K warm amber
+  ];
+
+  for (let i = 0; i < starCount; i++) {
+    const u = Math.random();
+    const v = Math.random();
+    const theta = 2 * Math.PI * u;
+    const phi = Math.acos(2 * v - 1);
+    const radius = 340 + Math.random() * 480;
+
+    positions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
+    positions[i * 3 + 1] = radius * Math.sin(phi) * Math.sin(theta);
+    positions[i * 3 + 2] = radius * Math.cos(phi);
+
+    const col = spectralPalette[Math.floor(Math.random() * spectralPalette.length)];
+    const brightness = 0.65 + Math.random() * 0.35;
+    colors[i * 3] = col.r * brightness;
+    colors[i * 3 + 1] = col.g * brightness;
+    colors[i * 3 + 2] = col.b * brightness;
+
+    sizes[i] = 1.1 + Math.pow(Math.random(), 2.4) * 3.8;
+    phases[i] = Math.random() * Math.PI * 2;
+  }
+
+  const starsGeo = new THREE.BufferGeometry();
+  starsGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  starsGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  starsGeo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+  starsGeo.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
+
+  const starsMat = new THREE.ShaderMaterial({
+    vertexShader: STAR_VERTEX_SHADER,
+    fragmentShader: STAR_FRAGMENT_SHADER,
+    uniforms: {
+      uTime: { value: 0 },
+      uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
+    },
+    transparent: true,
+    depthWrite: false,
+    vertexColors: true,
+    blending: THREE.AdditiveBlending,
+  });
+
+  const starsPoints = new THREE.Points(starsGeo, starsMat);
+  group.add(starsPoints);
+
+  return {
+    group,
+    update(elapsedTime: number) {
+      starsMat.uniforms.uTime.value = elapsedTime;
+      group.rotation.y = elapsedTime * 0.0012;
+    },
+    dispose() {
+      skyGeo.dispose();
+      skyMat.dispose();
+      starsGeo.dispose();
+      starsMat.dispose();
+    },
+  };
+}

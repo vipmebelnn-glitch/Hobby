@@ -1,0 +1,164 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import {
+  daysSinceJ2000,
+  EARTH_ORBIT_DAYS,
+  getBodyOrbitalAngleRad,
+} from '../astronomy/ephemeris';
+import { getAllUiKeys, getUiStringsDictionary } from '../i18n/translations';
+import { sliderToSpeed, speedToSlider } from '../ui/HudController';
+import { ASTEROID_BELT, getChildrenOfBody, SOLAR_SYSTEM_BODIES } from './solarSystemData';
+
+const currentDir = path.dirname(fileURLToPath(import.meta.url));
+
+describe('Solar System Data, Ephemeris & Localization', () => {
+  it('contains Sun, 8 planets, Pluto, and 6 major moons with complete RU and EN localization', () => {
+    const ids = SOLAR_SYSTEM_BODIES.map((b) => b.id);
+    expect(ids).toEqual([
+      'sun',
+      'mercury',
+      'venus',
+      'earth',
+      'moon',
+      'mars',
+      'jupiter',
+      'io',
+      'europa',
+      'ganymede',
+      'callisto',
+      'saturn',
+      'titan',
+      'uranus',
+      'neptune',
+      'pluto',
+    ]);
+
+    for (const body of SOLAR_SYSTEM_BODIES) {
+      expect(body.name.ru.trim().length).toBeGreaterThan(0);
+      expect(body.name.en.trim().length).toBeGreaterThan(0);
+      expect(body.type.ru.trim().length).toBeGreaterThan(0);
+      expect(body.type.en.trim().length).toBeGreaterThan(0);
+      expect(body.description.ru.trim().length).toBeGreaterThan(10);
+      expect(body.description.en.trim().length).toBeGreaterThan(10);
+      expect(body.fact.ru.trim().length).toBeGreaterThan(10);
+      expect(body.fact.en.trim().length).toBeGreaterThan(10);
+
+      for (const stat of Object.values(body.stats)) {
+        expect(stat.ru.trim().length).toBeGreaterThan(0);
+        expect(stat.en.trim().length).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('has non-overlapping heliocentric orbits, satellite orbits, rings, and asteroid belt', () => {
+    const heliocentric = SOLAR_SYSTEM_BODIES.filter((b) => !b.parentId);
+
+    const getOuterExtent = (body: (typeof SOLAR_SYSTEM_BODIES)[number]): number => {
+      const children = getChildrenOfBody(body.id);
+      const maxChildExtent = children.reduce(
+        (acc, c) => Math.max(acc, c.orbitRadius + c.visualRadius),
+        0,
+      );
+      const ringExtent = body.ring ? body.ring.outerRadius : 0;
+      return Math.max(body.visualRadius, ringExtent, maxChildExtent);
+    };
+
+    for (let i = 1; i < heliocentric.length; i++) {
+      const prev = heliocentric[i - 1];
+      const curr = heliocentric[i];
+      expect(curr.orbitRadius).toBeGreaterThan(prev.orbitRadius);
+      expect(prev.orbitRadius + getOuterExtent(prev)).toBeLessThan(
+        curr.orbitRadius - getOuterExtent(curr),
+      );
+    }
+
+    // Verify satellite orbits clear their parent planet/rings and each other
+    for (const parentId of ['earth', 'jupiter', 'saturn'] as const) {
+      const parent = SOLAR_SYSTEM_BODIES.find((b) => b.id === parentId)!;
+      const children = getChildrenOfBody(parentId).sort((a, b) => a.orbitRadius - b.orbitRadius);
+      const parentInnerBarrier = parent.ring ? parent.ring.outerRadius : parent.visualRadius;
+
+      expect(children[0].orbitRadius - children[0].visualRadius).toBeGreaterThan(parentInnerBarrier);
+      for (let i = 1; i < children.length; i++) {
+        const prev = children[i - 1];
+        const curr = children[i];
+        expect(prev.orbitRadius + prev.visualRadius).toBeLessThan(
+          curr.orbitRadius - curr.visualRadius,
+        );
+      }
+    }
+
+    const mars = SOLAR_SYSTEM_BODIES.find((b) => b.id === 'mars')!;
+    const jupiter = SOLAR_SYSTEM_BODIES.find((b) => b.id === 'jupiter')!;
+    expect(mars.orbitRadius + getOuterExtent(mars)).toBeLessThan(ASTEROID_BELT.innerRadius);
+    expect(ASTEROID_BELT.outerRadius).toBeLessThan(jupiter.orbitRadius - getOuterExtent(jupiter));
+  });
+
+  it('references existing valid JPEG/PNG textures on disk for non-procedural bodies', () => {
+    const publicDir = path.resolve(currentDir, '../../public');
+    const pathsToCheck = new Set<string>(['textures/2k_stars_milky_way.jpg']);
+
+    for (const body of SOLAR_SYSTEM_BODIES) {
+      if (!body.proceduralKind && body.texture) {
+        pathsToCheck.add(body.texture);
+      }
+      if (body.nightTexture) pathsToCheck.add(body.nightTexture);
+      if (body.cloudsTexture) pathsToCheck.add(body.cloudsTexture);
+      if (body.atmosphereTexture) pathsToCheck.add(body.atmosphereTexture);
+      if (body.ring?.texture) pathsToCheck.add(body.ring.texture);
+    }
+
+    for (const relPath of pathsToCheck) {
+      const fullPath = path.join(publicDir, relPath);
+      const buf = readFileSync(fullPath);
+      expect(buf.length).toBeGreaterThan(10 * 1024);
+
+      if (relPath.endsWith('.jpg')) {
+        expect(buf[0]).toBe(0xff);
+        expect(buf[1]).toBe(0xd8);
+        expect(buf[2]).toBe(0xff);
+      } else if (relPath.endsWith('.png')) {
+        expect(buf[0]).toBe(0x89);
+        expect(buf[1]).toBe(0x50);
+        expect(buf[2]).toBe(0x4e);
+        expect(buf[3]).toBe(0x47);
+      }
+    }
+  });
+
+  it('computes J2000 ephemeris angles accurately and keeps them in [0, 2π)', () => {
+    const j2000 = new Date('2000-01-01T12:00:00Z');
+    expect(daysSinceJ2000(j2000)).toBe(0);
+
+    for (const body of SOLAR_SYSTEM_BODIES) {
+      const angle = getBodyOrbitalAngleRad(body.id, new Date('2026-12-08T12:00:00Z'));
+      expect(angle).toBeGreaterThanOrEqual(0);
+      expect(angle).toBeLessThan(Math.PI * 2);
+    }
+
+    // Over 1 sidereal year, Earth advances almost exactly 2π rad (returns near initial angle)
+    const t0 = new Date('2025-01-01T12:00:00Z');
+    const t1 = new Date(t0.getTime() + EARTH_ORBIT_DAYS * 86400000);
+    const a0 = getBodyOrbitalAngleRad('earth', t0);
+    const a1 = getBodyOrbitalAngleRad('earth', t1);
+    const diff = Math.abs(a1 - a0);
+    const circularDiff = Math.min(diff, Math.PI * 2 - diff);
+    expect(circularDiff).toBeLessThan(0.01);
+  });
+
+  it('has complete RU and EN strings for every UI key and invertible speed mapping', () => {
+    const dict = getUiStringsDictionary();
+    for (const key of getAllUiKeys()) {
+      expect(dict[key].ru.trim().length).toBeGreaterThan(0);
+      expect(dict[key].en.trim().length).toBeGreaterThan(0);
+    }
+
+    expect(sliderToSpeed(0)).toBeCloseTo(0.1, 2);
+    expect(sliderToSpeed(100)).toBeCloseTo(25, 1);
+    const roundTrip = sliderToSpeed(speedToSlider(5));
+    expect(roundTrip).toBeGreaterThan(4.7);
+    expect(roundTrip).toBeLessThan(5.3);
+  });
+});

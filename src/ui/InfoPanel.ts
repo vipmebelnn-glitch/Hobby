@@ -1,0 +1,245 @@
+import {
+  getBodyById,
+  getChildrenOfBody,
+  SOLAR_SYSTEM_BODIES,
+  type CelestialBodyData,
+  type CelestialBodyId,
+} from '../data/solarSystemData';
+import { getLocale, pickText, t } from '../i18n/translations';
+
+export interface InfoPanelCallbacks {
+  onClose: () => void;
+  onNavigate: (id: CelestialBodyId) => void;
+}
+
+export class InfoPanel {
+  private readonly panelEl: HTMLElement;
+  private readonly callbacks: InfoPanelCallbacks;
+  private currentBody: CelestialBodyData | null = null;
+  private expandedMobile = false;
+
+  constructor(panelEl: HTMLElement, callbacks: InfoPanelCallbacks) {
+    this.panelEl = panelEl;
+    this.callbacks = callbacks;
+  }
+
+  show(body: CelestialBodyData): void {
+    this.currentBody = body;
+    this.render();
+    this.panelEl.classList.add('is-open');
+    this.panelEl.classList.toggle('is-expanded', this.expandedMobile);
+    this.panelEl.setAttribute('aria-hidden', 'false');
+  }
+
+  hide(): void {
+    this.currentBody = null;
+    this.panelEl.classList.remove('is-open');
+    this.panelEl.setAttribute('aria-hidden', 'true');
+  }
+
+  updateLocale(): void {
+    if (this.currentBody) {
+      this.render();
+    }
+  }
+
+  private render(): void {
+    const body = this.currentBody;
+    if (!body) return;
+
+    const locale = getLocale();
+    this.panelEl.style.setProperty('--panel-accent', body.accentColor);
+    this.panelEl.replaceChildren();
+
+    const grabber = document.createElement('div');
+    grabber.className = 'info-sheet-grabber';
+    grabber.addEventListener('click', () => {
+      this.toggleExpanded();
+    });
+
+    // Header
+    const header = document.createElement('div');
+    header.className = 'info-header';
+
+    const titleWrap = document.createElement('div');
+    titleWrap.className = 'info-title-wrap';
+
+    const badge = document.createElement('div');
+    badge.className = 'info-type-badge';
+    const dot = document.createElement('span');
+    dot.className = 'info-type-dot';
+    const typeText = document.createElement('span');
+    typeText.textContent = pickText(body.type, locale);
+    badge.append(dot, typeText);
+
+    const nameHeading = document.createElement('h2');
+    nameHeading.className = 'info-name';
+    nameHeading.textContent = pickText(body.name, locale);
+
+    titleWrap.append(badge, nameHeading);
+
+    const headerActions = document.createElement('div');
+    headerActions.className = 'info-header-actions';
+
+    const expandBtn = document.createElement('button');
+    expandBtn.type = 'button';
+    expandBtn.className = 'info-expand-btn';
+    expandBtn.textContent = this.expandedMobile
+      ? t('detailsCollapse', locale)
+      : t('detailsExpand', locale);
+    expandBtn.addEventListener('click', () => {
+      this.toggleExpanded();
+    });
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'info-close-btn';
+    closeBtn.title = t('close', locale);
+    closeBtn.setAttribute('aria-label', t('close', locale));
+    closeBtn.textContent = '×';
+    closeBtn.addEventListener('click', () => {
+      this.callbacks.onClose();
+    });
+
+    headerActions.append(expandBtn, closeBtn);
+    header.append(titleWrap, headerActions);
+
+    // Body
+    const bodyWrap = document.createElement('div');
+    bodyWrap.className = 'info-body';
+
+    if (body.parentId) {
+      const parent = getBodyById(body.parentId);
+      if (parent) {
+        const backBtn = document.createElement('button');
+        backBtn.type = 'button';
+        backBtn.className = 'info-parent-btn';
+        backBtn.textContent = `← ${t('backToParent', locale)}: ${pickText(parent.name, locale)}`;
+        backBtn.addEventListener('click', () => {
+          this.callbacks.onNavigate(parent.id);
+        });
+        bodyWrap.appendChild(backBtn);
+      }
+    }
+
+    const desc = document.createElement('p');
+    desc.className = 'info-description';
+    desc.textContent = pickText(body.description, locale);
+
+    const statsGrid = document.createElement('div');
+    statsGrid.className = 'info-stats-grid';
+
+    const statItems: Array<{ label: string; value: string }> = [
+      { label: t('statDiameter', locale), value: pickText(body.stats.diameter, locale) },
+      { label: t('statDistance', locale), value: pickText(body.stats.distance, locale) },
+      { label: t('statOrbitalPeriod', locale), value: pickText(body.stats.orbitalPeriod, locale) },
+      { label: t('statRotationPeriod', locale), value: pickText(body.stats.rotationPeriod, locale) },
+      { label: t('statTemperature', locale), value: pickText(body.stats.temperature, locale) },
+      { label: t('statMoons', locale), value: pickText(body.stats.moons, locale) },
+    ];
+
+    for (const stat of statItems) {
+      const card = document.createElement('div');
+      card.className = 'stat-card';
+      const lbl = document.createElement('div');
+      lbl.className = 'stat-label';
+      lbl.textContent = stat.label;
+      const val = document.createElement('div');
+      val.className = 'stat-value';
+      val.textContent = stat.value;
+      card.append(lbl, val);
+      statsGrid.appendChild(card);
+    }
+
+    bodyWrap.append(desc, statsGrid);
+
+    const childMoons = getChildrenOfBody(body.id);
+    if (childMoons.length > 0) {
+      const moonsBox = document.createElement('div');
+      moonsBox.className = 'info-moons-box';
+
+      const moonsTitle = document.createElement('div');
+      moonsTitle.className = 'info-moons-title';
+      moonsTitle.textContent = t('moonsInScene', locale);
+
+      const moonsList = document.createElement('div');
+      moonsList.className = 'info-moons-list';
+
+      for (const moon of childMoons) {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'info-moon-chip';
+        chip.style.setProperty('--chip-accent', moon.accentColor);
+
+        const cDot = document.createElement('span');
+        cDot.className = 'planet-chip-dot';
+        const cLabel = document.createElement('span');
+        cLabel.textContent = pickText(moon.name, locale);
+        chip.append(cDot, cLabel);
+        chip.addEventListener('click', () => {
+          this.callbacks.onNavigate(moon.id);
+        });
+        moonsList.appendChild(chip);
+      }
+
+      moonsBox.append(moonsTitle, moonsList);
+      bodyWrap.appendChild(moonsBox);
+    }
+
+    const factBox = document.createElement('div');
+    factBox.className = 'info-fact';
+    const factTitle = document.createElement('div');
+    factTitle.className = 'info-fact-title';
+    factTitle.textContent = t('factTitle', locale);
+    const factText = document.createElement('p');
+    factText.className = 'info-fact-text';
+    factText.textContent = pickText(body.fact, locale);
+    factBox.append(factTitle, factText);
+
+    const credits = document.createElement('div');
+    credits.className = 'info-credits';
+    credits.textContent = t('credits', locale);
+
+    bodyWrap.append(factBox, credits);
+
+    // Footer Prev / Next tour navigation
+    const footer = document.createElement('div');
+    footer.className = 'info-footer';
+
+    const currentIdx = SOLAR_SYSTEM_BODIES.findIndex((b) => b.id === body.id);
+    const prevBody =
+      SOLAR_SYSTEM_BODIES[(currentIdx - 1 + SOLAR_SYSTEM_BODIES.length) % SOLAR_SYSTEM_BODIES.length];
+    const nextBody = SOLAR_SYSTEM_BODIES[(currentIdx + 1) % SOLAR_SYSTEM_BODIES.length];
+
+    const prevBtn = document.createElement('button');
+    prevBtn.type = 'button';
+    prevBtn.className = 'info-nav-btn';
+    prevBtn.textContent = `← ${pickText(prevBody.name, locale)}`;
+    prevBtn.addEventListener('click', () => {
+      this.callbacks.onNavigate(prevBody.id);
+    });
+
+    const nextBtn = document.createElement('button');
+    nextBtn.type = 'button';
+    nextBtn.className = 'info-nav-btn';
+    nextBtn.textContent = `${pickText(nextBody.name, locale)} →`;
+    nextBtn.addEventListener('click', () => {
+      this.callbacks.onNavigate(nextBody.id);
+    });
+
+    footer.append(prevBtn, nextBtn);
+
+    this.panelEl.append(grabber, header, bodyWrap, footer);
+  }
+
+  private toggleExpanded(): void {
+    this.expandedMobile = !this.expandedMobile;
+    this.panelEl.classList.toggle('is-expanded', this.expandedMobile);
+    const btn = this.panelEl.querySelector<HTMLButtonElement>('.info-expand-btn');
+    if (btn) {
+      btn.textContent = this.expandedMobile
+        ? t('detailsCollapse', getLocale())
+        : t('detailsExpand', getLocale());
+    }
+  }
+}

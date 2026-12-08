@@ -1,0 +1,508 @@
+import { formatSimDate, toDateInputValue } from '../astronomy/ephemeris';
+import type { AmbientPresetId } from '../audio/CosmicAmbient';
+import {
+  getBodyById,
+  PRIMARY_STRIP_IDS,
+  type CelestialBodyData,
+  type CelestialBodyId,
+} from '../data/solarSystemData';
+import { getLocale, pickText, t, toggleLocale } from '../i18n/translations';
+
+export interface HudCallbacks {
+  onTogglePause: () => boolean;
+  onSpeedChange: (speed: number) => void;
+  onToggleOrbits: () => boolean;
+  onToggleLabels: () => boolean;
+  onToggleTour: () => boolean;
+  onOverview: () => void;
+  onToggleSound: () => Promise<boolean>;
+  onVolumeChange: (volume: number) => void;
+  onSelectPreset: (preset: AmbientPresetId) => void;
+  onLoadCustomAudio: (file: File) => Promise<string>;
+  onDateChange: (date: Date) => void;
+  onSelectBody: (id: CelestialBodyId) => void;
+  onLocaleChanged: () => void;
+}
+
+const MIN_SPEED = 0.1;
+const MAX_SPEED = 25;
+
+export function sliderToSpeed(sliderVal: number): number {
+  const ratio = Math.min(1, Math.max(0, sliderVal / 100));
+  const raw = MIN_SPEED * Math.pow(MAX_SPEED / MIN_SPEED, ratio);
+  return Math.round(raw * 100) / 100;
+}
+
+export function speedToSlider(speed: number): number {
+  const clamped = Math.min(MAX_SPEED, Math.max(MIN_SPEED, speed));
+  const ratio = Math.log(clamped / MIN_SPEED) / Math.log(MAX_SPEED / MIN_SPEED);
+  return Math.round(ratio * 100);
+}
+
+export class HudController {
+  private readonly callbacks: HudCallbacks;
+
+  private readonly appTitleEl = document.getElementById('app-title')!;
+  private readonly speedBadgeEl = document.getElementById('speed-badge')!;
+  private readonly dateBtn = document.getElementById('btn-date') as HTMLButtonElement;
+  private readonly dateLabelEl = document.getElementById('date-label')!;
+  private readonly datePopover = document.getElementById('date-popover')!;
+  private readonly datePopoverTitleEl = document.getElementById('date-popover-title')!;
+  private readonly dateInput = document.getElementById('date-input') as HTMLInputElement;
+  private readonly dateTodayBtn = document.getElementById('btn-date-today') as HTMLButtonElement;
+  private readonly dateApolloBtn = document.getElementById('btn-date-apollo') as HTMLButtonElement;
+  private readonly dateAlignmentBtn = document.getElementById('btn-date-alignment') as HTMLButtonElement;
+  private readonly dateHintEl = document.getElementById('date-hint')!;
+  private readonly datePresetBtns = Array.from(
+    document.querySelectorAll<HTMLButtonElement>('.date-preset-btn'),
+  );
+
+  private readonly soundWrapEl = document.querySelector('.sound-control')!;
+  private readonly soundBtn = document.getElementById('btn-sound') as HTMLButtonElement;
+  private readonly audioMenuBtn = document.getElementById('btn-audio-menu') as HTMLButtonElement;
+  private readonly audioPopover = document.getElementById('audio-popover')!;
+  private readonly audioPopoverTitleEl = document.getElementById('audio-popover-title')!;
+  private readonly labelSoundEl = document.getElementById('label-sound')!;
+  private readonly labelVolumeEl = document.getElementById('label-volume')!;
+  private readonly volumeSlider = document.getElementById('volume-slider') as HTMLInputElement;
+  private readonly audioPresetBtns = Array.from(
+    document.querySelectorAll<HTMLButtonElement>('.audio-preset-btn'),
+  );
+  private readonly presetDeepBtn = document.getElementById('btn-preset-deep') as HTMLButtonElement;
+  private readonly presetSolarBtn = document.getElementById('btn-preset-solar') as HTMLButtonElement;
+  private readonly presetHorizonBtn = document.getElementById('btn-preset-horizon') as HTMLButtonElement;
+  private readonly customAudioBtn = document.getElementById('btn-custom-audio') as HTMLButtonElement;
+  private readonly labelCustomAudioEl = document.getElementById('label-custom-audio')!;
+  private readonly customAudioNameEl = document.getElementById('custom-audio-name')!;
+  private readonly audioFileInput = document.getElementById('audio-file-input') as HTMLInputElement;
+
+  private readonly tourBtn = document.getElementById('btn-tour') as HTMLButtonElement;
+  private readonly labelTourEl = document.getElementById('label-tour')!;
+  private readonly tourProgressTrackEl = document.getElementById('tour-progress-track')!;
+  private readonly tourProgressFillEl = document.getElementById('tour-progress-fill')!;
+
+  private readonly orbitsBtn = document.getElementById('btn-orbits') as HTMLButtonElement;
+  private readonly labelOrbitsEl = document.getElementById('label-orbits')!;
+  private readonly labelsBtn = document.getElementById('btn-labels') as HTMLButtonElement;
+  private readonly labelLabelsEl = document.getElementById('label-labels')!;
+  private readonly overviewBtn = document.getElementById('btn-overview') as HTMLButtonElement;
+  private readonly labelOverviewEl = document.getElementById('label-overview')!;
+  private readonly langBtn = document.getElementById('btn-lang') as HTMLButtonElement;
+
+  private readonly hintPillEl = document.getElementById('hint-pill')!;
+  private readonly hintTextEl = document.getElementById('hint-text')!;
+  private readonly dismissHintBtn = document.getElementById('btn-dismiss-hint') as HTMLButtonElement;
+
+  private readonly playPauseBtn = document.getElementById('btn-play-pause') as HTMLButtonElement;
+  private readonly iconPauseEl = document.getElementById('icon-pause')!;
+  private readonly iconPlayEl = document.getElementById('icon-play')!;
+  private readonly labelSpeedEl = document.getElementById('label-speed')!;
+  private readonly speedSlider = document.getElementById('speed-slider') as HTMLInputElement;
+  private readonly presetBtns = Array.from(
+    document.querySelectorAll<HTMLButtonElement>('.preset-btn'),
+  );
+  private readonly planetStripEl = document.getElementById('planet-strip')!;
+
+  private readonly planetChips = new Map<
+    CelestialBodyId,
+    { btn: HTMLButtonElement; labelSpan: HTMLSpanElement; data: CelestialBodyData }
+  >();
+
+  private paused = false;
+  private currentSpeed = 1;
+  private soundPlaying = false;
+  private tourActive = false;
+  private currentSimDate = new Date();
+  private customTrackName: string | null = null;
+
+  constructor(callbacks: HudCallbacks) {
+    this.callbacks = callbacks;
+    this.buildPlanetStrip();
+    this.bindEvents();
+    this.syncSpeedUI(1);
+    this.setSimDateUI(new Date());
+    this.updateLocale();
+  }
+
+  private buildPlanetStrip(): void {
+    for (const id of PRIMARY_STRIP_IDS) {
+      const body = getBodyById(id);
+      if (!body) continue;
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'planet-chip';
+      btn.style.setProperty('--chip-accent', body.accentColor);
+      btn.dataset.bodyId = body.id;
+
+      const dot = document.createElement('span');
+      dot.className = 'planet-chip-dot';
+      dot.setAttribute('aria-hidden', 'true');
+
+      const labelSpan = document.createElement('span');
+      labelSpan.textContent = pickText(body.name, getLocale());
+
+      btn.append(dot, labelSpan);
+      btn.addEventListener('click', () => {
+        this.dismissHint();
+        this.callbacks.onSelectBody(body.id);
+      });
+
+      this.planetStripEl.appendChild(btn);
+      this.planetChips.set(body.id, { btn, labelSpan, data: body });
+    }
+  }
+
+  private bindEvents(): void {
+    this.playPauseBtn.addEventListener('click', () => {
+      const nextPaused = this.callbacks.onTogglePause();
+      this.setPausedUI(nextPaused);
+    });
+
+    this.speedSlider.addEventListener('input', () => {
+      const speed = sliderToSpeed(Number(this.speedSlider.value));
+      this.syncSpeedUI(speed);
+      this.callbacks.onSpeedChange(speed);
+    });
+
+    for (const btn of this.presetBtns) {
+      btn.addEventListener('click', () => {
+        const speed = Number(btn.dataset.speed ?? '1');
+        this.syncSpeedUI(speed);
+        this.callbacks.onSpeedChange(speed);
+      });
+    }
+
+    this.tourBtn.addEventListener('click', () => {
+      const active = this.callbacks.onToggleTour();
+      this.setTourUI(active);
+    });
+
+    this.orbitsBtn.addEventListener('click', () => {
+      const active = this.callbacks.onToggleOrbits();
+      this.orbitsBtn.classList.toggle('is-active', active);
+      this.orbitsBtn.setAttribute('aria-pressed', String(active));
+    });
+
+    this.labelsBtn.addEventListener('click', () => {
+      const active = this.callbacks.onToggleLabels();
+      this.labelsBtn.classList.toggle('is-active', active);
+      this.labelsBtn.setAttribute('aria-pressed', String(active));
+    });
+
+    this.overviewBtn.addEventListener('click', () => {
+      this.callbacks.onOverview();
+    });
+
+    this.soundBtn.addEventListener('click', async () => {
+      const playing = await this.callbacks.onToggleSound();
+      this.setSoundUI(playing);
+    });
+
+    this.audioMenuBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = this.audioPopover.classList.contains('is-hidden');
+      this.closePopovers();
+      if (willOpen) {
+        this.audioPopover.classList.remove('is-hidden');
+        this.audioMenuBtn.setAttribute('aria-expanded', 'true');
+      }
+    });
+
+    this.volumeSlider.addEventListener('input', () => {
+      this.callbacks.onVolumeChange(Number(this.volumeSlider.value) / 100);
+    });
+
+    for (const btn of this.audioPresetBtns) {
+      btn.addEventListener('click', () => {
+        const preset = btn.dataset.preset as AmbientPresetId | undefined;
+        if (!preset) return;
+        this.customTrackName = null;
+        this.customAudioNameEl.classList.add('is-hidden');
+        this.setActiveAudioPresetUI(preset);
+        this.callbacks.onSelectPreset(preset);
+      });
+    }
+
+    this.customAudioBtn.addEventListener('click', () => {
+      this.audioFileInput.click();
+    });
+
+    this.audioFileInput.addEventListener('change', async () => {
+      const file = this.audioFileInput.files?.[0];
+      if (!file) return;
+      const trackName = await this.callbacks.onLoadCustomAudio(file);
+      this.customTrackName = trackName;
+      this.setSoundUI(true);
+      this.setActiveAudioPresetUI(null);
+      this.customAudioNameEl.textContent = `${t('audioCustomActive')}: ${trackName}`;
+      this.customAudioNameEl.classList.remove('is-hidden');
+      this.audioFileInput.value = '';
+    });
+
+    this.dateBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = this.datePopover.classList.contains('is-hidden');
+      this.closePopovers();
+      if (willOpen) {
+        this.dateInput.value = toDateInputValue(this.currentSimDate);
+        this.datePopover.classList.remove('is-hidden');
+        this.dateBtn.setAttribute('aria-expanded', 'true');
+      }
+    });
+
+    this.dateInput.addEventListener('change', () => {
+      if (!this.dateInput.value) return;
+      const parsed = new Date(`${this.dateInput.value}T12:00:00Z`);
+      if (!Number.isNaN(parsed.getTime())) {
+        this.setSimDateUI(parsed);
+        this.callbacks.onDateChange(parsed);
+      }
+    });
+
+    for (const btn of this.datePresetBtns) {
+      btn.addEventListener('click', () => {
+        const val = btn.dataset.date;
+        if (!val) return;
+        const targetDate = val === 'today' ? new Date() : new Date(`${val}T12:00:00Z`);
+        this.dateInput.value = toDateInputValue(targetDate);
+        this.setSimDateUI(targetDate);
+        this.callbacks.onDateChange(targetDate);
+      });
+    }
+
+    this.langBtn.addEventListener('click', () => {
+      toggleLocale();
+      this.updateLocale();
+      this.callbacks.onLocaleChanged();
+    });
+
+    this.dismissHintBtn.addEventListener('click', () => {
+      this.dismissHint();
+    });
+
+    document.addEventListener('pointerdown', this.onDocumentPointerDown);
+    window.addEventListener('keydown', this.onKeyDown);
+  }
+
+  private onDocumentPointerDown = (e: PointerEvent): void => {
+    const target = e.target as Node | null;
+    if (!target) return;
+
+    const insideDate = this.datePopover.contains(target) || this.dateBtn.contains(target);
+    const insideAudio = this.audioPopover.contains(target) || this.audioMenuBtn.contains(target);
+
+    if (!insideDate && !insideAudio) {
+      this.closePopovers();
+    }
+  };
+
+  closePopovers(): void {
+    this.datePopover.classList.add('is-hidden');
+    this.audioPopover.classList.add('is-hidden');
+    this.dateBtn.setAttribute('aria-expanded', 'false');
+    this.audioMenuBtn.setAttribute('aria-expanded', 'false');
+  }
+
+  private onKeyDown = (e: KeyboardEvent): void => {
+    const target = e.target as HTMLElement | null;
+    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
+      return;
+    }
+
+    switch (e.code) {
+      case 'Space':
+        e.preventDefault();
+        this.setPausedUI(this.callbacks.onTogglePause());
+        break;
+      case 'KeyT':
+        this.setTourUI(this.callbacks.onToggleTour());
+        break;
+      case 'KeyO': {
+        const active = this.callbacks.onToggleOrbits();
+        this.orbitsBtn.classList.toggle('is-active', active);
+        this.orbitsBtn.setAttribute('aria-pressed', String(active));
+        break;
+      }
+      case 'KeyL': {
+        const active = this.callbacks.onToggleLabels();
+        this.labelsBtn.classList.toggle('is-active', active);
+        this.labelsBtn.setAttribute('aria-pressed', String(active));
+        break;
+      }
+      case 'KeyM':
+        void this.callbacks.onToggleSound().then((playing) => this.setSoundUI(playing));
+        break;
+      case 'Escape':
+        this.closePopovers();
+        this.callbacks.onOverview();
+        break;
+      case 'Digit0':
+        this.callbacks.onSelectBody('sun');
+        break;
+      case 'Digit1':
+        this.callbacks.onSelectBody('mercury');
+        break;
+      case 'Digit2':
+        this.callbacks.onSelectBody('venus');
+        break;
+      case 'Digit3':
+        this.callbacks.onSelectBody('earth');
+        break;
+      case 'Digit4':
+        this.callbacks.onSelectBody('mars');
+        break;
+      case 'Digit5':
+        this.callbacks.onSelectBody('jupiter');
+        break;
+      case 'Digit6':
+        this.callbacks.onSelectBody('saturn');
+        break;
+      case 'Digit7':
+        this.callbacks.onSelectBody('uranus');
+        break;
+      case 'Digit8':
+        this.callbacks.onSelectBody('neptune');
+        break;
+      case 'Digit9':
+        this.callbacks.onSelectBody('pluto');
+        break;
+    }
+  };
+
+  setPausedUI(paused: boolean): void {
+    this.paused = paused;
+    this.iconPauseEl.classList.toggle('is-hidden', paused);
+    this.iconPlayEl.classList.toggle('is-hidden', !paused);
+    this.playPauseBtn.setAttribute('aria-pressed', String(paused));
+    this.updateSpeedBadge();
+  }
+
+  syncSpeedUI(speed: number): void {
+    this.currentSpeed = speed;
+    this.speedSlider.value = String(speedToSlider(speed));
+    for (const btn of this.presetBtns) {
+      const presetVal = Number(btn.dataset.speed ?? '1');
+      btn.classList.toggle('is-active', Math.abs(presetVal - speed) < 0.05);
+    }
+    this.updateSpeedBadge();
+  }
+
+  private updateSpeedBadge(): void {
+    if (this.paused) {
+      this.speedBadgeEl.textContent = t('pausedBadge');
+      this.speedBadgeEl.classList.add('is-paused');
+    } else {
+      const formatted =
+        this.currentSpeed < 1
+          ? this.currentSpeed.toFixed(2).replace(/0$/, '')
+          : this.currentSpeed.toFixed(1);
+      this.speedBadgeEl.textContent = `${formatted}×`;
+      this.speedBadgeEl.classList.remove('is-paused');
+    }
+  }
+
+  setSimDateUI(date: Date): void {
+    this.currentSimDate = date;
+    this.dateLabelEl.textContent = formatSimDate(date, getLocale());
+  }
+
+  setTourUI(active: boolean): void {
+    this.tourActive = active;
+    this.tourBtn.classList.toggle('is-active', active);
+    this.tourBtn.setAttribute('aria-pressed', String(active));
+    this.labelTourEl.textContent = active ? t('tourStop') : t('tour');
+    this.tourProgressTrackEl.classList.toggle('is-hidden', !active);
+    if (!active) {
+      this.tourProgressFillEl.style.width = '0%';
+    }
+  }
+
+  setTourProgress(progress0to1: number): void {
+    this.tourProgressFillEl.style.width = `${Math.round(progress0to1 * 100)}%`;
+  }
+
+  setSoundUI(playing: boolean): void {
+    this.soundPlaying = playing;
+    this.soundWrapEl.classList.toggle('is-playing', playing);
+    this.soundBtn.setAttribute('aria-pressed', String(playing));
+    this.labelSoundEl.textContent = playing ? t('soundOn') : t('soundOff');
+  }
+
+  private setActiveAudioPresetUI(activePreset: AmbientPresetId | null): void {
+    for (const btn of this.audioPresetBtns) {
+      btn.classList.toggle('is-active', btn.dataset.preset === activePreset);
+    }
+  }
+
+  setSelectedBody(id: CelestialBodyId | null): void {
+    const body = id ? getBodyById(id) : undefined;
+    const highlightId = body?.parentId ?? id;
+
+    for (const [bodyId, entry] of this.planetChips.entries()) {
+      const active = bodyId === highlightId;
+      entry.btn.classList.toggle('is-active', active);
+      if (active) {
+        entry.btn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+      }
+    }
+  }
+
+  dismissHint(): void {
+    this.hintPillEl.classList.add('is-hidden');
+  }
+
+  updateLocale(): void {
+    const locale = getLocale();
+    document.title = `${t('appTitle', locale)} 3D`;
+    this.appTitleEl.textContent = t('appTitle', locale);
+    this.labelSoundEl.textContent = this.soundPlaying ? t('soundOn', locale) : t('soundOff', locale);
+    this.soundBtn.title = `${t('soundTitle', locale)} (M)`;
+    this.audioMenuBtn.title = t('audioSettings', locale);
+    this.audioPopoverTitleEl.textContent = t('audioSettings', locale);
+    this.labelVolumeEl.textContent = t('volume', locale);
+    this.volumeSlider.setAttribute('aria-label', t('volume', locale));
+    this.presetDeepBtn.textContent = t('audioPresetDeep', locale);
+    this.presetSolarBtn.textContent = t('audioPresetSolar', locale);
+    this.presetHorizonBtn.textContent = t('audioPresetHorizon', locale);
+    this.labelCustomAudioEl.textContent = t('audioCustomTrack', locale);
+    if (this.customTrackName) {
+      this.customAudioNameEl.textContent = `${t('audioCustomActive', locale)}: ${this.customTrackName}`;
+    }
+
+    this.dateBtn.title = t('ephemerisTitle', locale);
+    this.datePopoverTitleEl.textContent = t('ephemerisTitle', locale);
+    this.dateTodayBtn.textContent = t('ephemerisToday', locale);
+    this.dateApolloBtn.textContent = t('ephemerisApollo', locale);
+    this.dateAlignmentBtn.textContent = t('ephemerisAlignment', locale);
+    this.dateHintEl.textContent = t('ephemerisHint', locale);
+    this.dateLabelEl.textContent = formatSimDate(this.currentSimDate, locale);
+
+    this.labelTourEl.textContent = this.tourActive ? t('tourStop', locale) : t('tour', locale);
+    this.tourBtn.title = t('tourTooltip', locale);
+    this.labelOrbitsEl.textContent = t('orbits', locale);
+    this.orbitsBtn.title = `${t('orbits', locale)} (O)`;
+    this.labelLabelsEl.textContent = t('labels', locale);
+    this.labelsBtn.title = `${t('labels', locale)} (L)`;
+    this.labelOverviewEl.textContent = t('overview', locale);
+    this.overviewBtn.title = `${t('overview', locale)} (Esc)`;
+    this.langBtn.textContent = t('langSwitch', locale);
+    this.langBtn.title = t('langTooltip', locale);
+    this.labelSpeedEl.textContent = t('speed', locale);
+    this.playPauseBtn.title = `${t('pause', locale)} / ${t('play', locale)} (Space)`;
+
+    const isMobile = window.innerWidth < 768;
+    this.hintTextEl.textContent = isMobile ? t('hintTextMobile', locale) : t('hintText', locale);
+
+    this.updateSpeedBadge();
+
+    for (const entry of this.planetChips.values()) {
+      entry.labelSpan.textContent = pickText(entry.data.name, locale);
+    }
+  }
+
+  dispose(): void {
+    document.removeEventListener('pointerdown', this.onDocumentPointerDown);
+    window.removeEventListener('keydown', this.onKeyDown);
+  }
+}

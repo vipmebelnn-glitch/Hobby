@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#03050c" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta
+      name="description"
+      content="Интерактивная 3D-модель Солнечной системы с Млечным Путём, 2K-текстурами, эфемеридами и космическим эмбиентом."
+    />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <title>Солнечная система 3D</title>
+  </head>
+  <body>
+    <div id="app">
+      <!-- WebGL 3D Viewport -->
+      <div id="canvas-container" aria-label="3D Solar System"></div>
+
+      <!-- Projected 2D Planet Labels -->
+      <div id="labels-layer" aria-hidden="false"></div>
+
+      <!-- Auto-Tour Slim Top Progress Bar -->
+      <div id="tour-progress-track" class="tour-progress-track is-hidden" aria-hidden="true">
+        <div id="tour-progress-fill" class="tour-progress-fill"></div>
+      </div>
+
+      <!-- Top HUD Bar -->
+      <header class="hud-top">
+        <div class="brand-group glass-pill">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <h1 id="app-title" class="brand-title">Солнечная система</h1>
+          <span id="speed-badge" class="speed-badge">1.0×</span>
+          <button
+            id="btn-date"
+            type="button"
+            class="date-chip"
+            aria-expanded="false"
+            title="Дата симуляции (эфемериды)"
+          >
+            <span id="date-label">08 дек 2026</span>
+          </button>
+        </div>
+
+        <div class="top-actions">
+          <div class="sound-control glass-pill">
+            <button
+              id="btn-sound"
+              type="button"
+              class="icon-btn"
+              aria-pressed="false"
+              title="Космический эмбиент (M)"
+            >
+              <span class="sound-waves" aria-hidden="true">
+                <span></span><span></span><span></span>
+              </span>
+              <span id="label-sound" class="btn-label">Эмбиент</span>
+            </button>
+            <button
+              id="btn-audio-menu"
+              type="button"
+              class="audio-menu-btn"
+              aria-expanded="false"
+              title="Настройки звука"
+            >
+              ▾
+            </button>
+          </div>
+
+          <button
+            id="btn-tour"
+            type="button"
+            class="glass-btn"
+            aria-pressed="false"
+            title="Авто-экскурсия (T)"
+          >
+            <svg viewBox="0 0 24 24" class="btn-icon" aria-hidden="true">
+              <path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span id="label-tour" class="btn-label">Экскурсия</span>
+          </button>
+
+          <button
+            id="btn-orbits"
+            type="button"
+            class="glass-btn is-active"
+            aria-pressed="true"
+            title="Орбиты (O)"
+          >
+            <svg viewBox="0 0 24 24" class="btn-icon" aria-hidden="true">
+              <ellipse cx="12" cy="12" rx="9" ry="5" fill="none" stroke="currentColor" stroke-width="1.7" transform="rotate(-22 12 12)" />
+              <circle cx="17.5" cy="9.2" r="2" fill="currentColor" />
+            </svg>
+            <span id="label-orbits" class="btn-label">Орбиты</span>
+          </button>
+
+          <button
+            id="btn-labels"
+            type="button"
+            class="glass-btn is-active"
+            aria-pressed="true"
+            title="Подписи (L)"
+          >
+            <svg viewBox="0 0 24 24" class="btn-icon" aria-hidden="true">
+              <path d="M4 7h10M4 12h16M4 17h8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+            </svg>
+            <span id="label-labels" class="btn-label">Подписи</span>
+          </button>
+
+          <button
+            id="btn-overview"
+            type="button"
+            class="glass-btn"
+            title="Общий вид (Esc)"
+          >
+            <svg viewBox="0 0 24 24" class="btn-icon" aria-hidden="true">
+              <circle cx="12" cy="12" r="3" fill="currentColor" />
+              <circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3 3" />
+            </svg>
+            <span id="label-overview" class="btn-label">Общий вид</span>
+          </button>
+
+          <button
+            id="btn-lang"
+            type="button"
+            class="glass-btn lang-btn"
+            title="Switch to English"
+          >
+            EN
+          </button>
+        </div>
+      </header>
+
+      <!-- Ephemeris Date Popover -->
+      <div id="date-popover" class="hud-popover date-popover glass-panel is-hidden" role="dialog" aria-label="Ephemeris date">
+        <div id="date-popover-title" class="popover-title">Дата симуляции (эфемериды)</div>
+        <input id="date-input" class="date-input" type="date" />
+        <div class="popover-presets">
+          <button type="button" class="popover-chip date-preset-btn" data-date="today" id="btn-date-today">Сегодня</button>
+          <button type="button" class="popover-chip date-preset-btn" data-date="1969-07-20" id="btn-date-apollo">Аполлон-11 (1969)</button>
+          <button type="button" class="popover-chip date-preset-btn" data-date="2040-09-08" id="btn-date-alignment">Парад планет (2040)</button>
+        </div>
+        <div id="date-hint" class="popover-hint">Реальные долготы планет по J2000</div>
+      </div>
+
+      <!-- Audio Settings Popover -->
+      <div id="audio-popover" class="hud-popover audio-popover glass-panel is-hidden" role="dialog" aria-label="Audio settings">
+        <div id="audio-popover-title" class="popover-title">Настройки звука</div>
+        <div class="popover-volume-row">
+          <span id="label-volume" class="popover-sublabel">Громкость</span>
+          <input
+            id="volume-slider"
+            class="volume-slider"
+            type="range"
+            min="0"
+            max="100"
+            value="68"
+            aria-label="Громкость"
+          />
+        </div>
+        <div class="popover-presets">
+          <button type="button" class="popover-chip audio-preset-btn is-active" data-preset="deep-space" id="btn-preset-deep">Глубокий космос</button>
+          <button type="button" class="popover-chip audio-preset-btn" data-preset="solar-wind" id="btn-preset-solar">Солнечный ветер</button>
+          <button type="button" class="popover-chip audio-preset-btn" data-preset="event-horizon" id="btn-preset-horizon">Горизонт событий</button>
+        </div>
+        <button type="button" id="btn-custom-audio" class="popover-upload-btn">
+          <span id="label-custom-audio">Загрузить свой трек</span>
+        </button>
+        <div id="custom-audio-name" class="popover-hint is-hidden"></div>
+        <input id="audio-file-input" type="file" accept="audio/*" class="is-hidden" />
+      </div>
+
+      <!-- Subtle Hint Pill -->
+      <div id="hint-pill" class="hint-pill glass-pill">
+        <span id="hint-text">Нажмите на планету или подпись · Space — пауза · T — экскурсия</span>
+        <button id="btn-dismiss-hint" type="button" class="hint-close" aria-label="Close">×</button>
+      </div>
+
+      <!-- Planet Info Panel (Right Drawer on Desktop / Bottom Sheet on Mobile) -->
+      <aside id="info-panel" class="info-panel" aria-hidden="true"></aside>
+
+      <!-- Bottom Control Dock -->
+      <footer class="hud-bottom">
+        <div class="time-bar glass-panel">
+          <button
+            id="btn-play-pause"
+            type="button"
+            class="play-btn"
+            aria-pressed="false"
+            title="Пауза / Старт (Space)"
+          >
+            <svg id="icon-pause" viewBox="0 0 24 24" class="play-icon" aria-hidden="true">
+              <rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor" />
+              <rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor" />
+            </svg>
+            <svg id="icon-play" viewBox="0 0 24 24" class="play-icon is-hidden" aria-hidden="true">
+              <path d="M7.5 5.5v13l10.5-6.5z" fill="currentColor" />
+            </svg>
+          </button>
+
+          <div class="speed-control">
+            <span id="label-speed" class="speed-label">Скорость</span>
+            <input
+              id="speed-slider"
+              class="speed-slider"
+              type="range"
+              min="0"
+              max="100"
+              value="42"
+              aria-label="Скорость симуляции"
+            />
+          </div>
+
+          <div class="speed-presets" role="group" aria-label="Speed presets">
+            <button type="button" class="preset-btn" data-speed="0.25">0.25×</button>
+            <button type="button" class="preset-btn is-active" data-speed="1">1×</button>
+            <button type="button" class="preset-btn" data-speed="5">5×</button>
+            <button type="button" class="preset-btn" data-speed="15">15×</button>
+          </div>
+        </div>
+
+        <nav id="planet-strip" class="planet-strip glass-panel" aria-label="Planets"></nav>
+      </footer>
+
+      <!-- Loading Overlay -->
+      <div id="loading-screen" class="loading-screen">
+        <div class="loading-orbit" aria-hidden="true">
+          <div class="loading-sun"></div>
+          <div class="loading-ring"><span class="loading-planet"></span></div>
+        </div>
+        <div id="loading-title" class="loading-title">Солнечная система</div>
+        <div id="loading-subtitle" class="loading-subtitle">Загрузка текстур космоса...</div>
+        <div class="loading-bar-track">
+          <div id="loading-bar-fill" class="loading-bar-fill"></div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

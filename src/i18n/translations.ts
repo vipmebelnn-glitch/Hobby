@@ -1,0 +1,138 @@
+export type Locale = 'ru' | 'en';
+
+export interface LocalizedText {
+  ru: string;
+  en: string;
+}
+
+const STORAGE_KEY = 'solar-system-lang';
+
+const UI_STRINGS = {
+  appTitle: { ru: 'Солнечная система', en: 'Solar System' },
+  loadingTitle: { ru: 'Солнечная система', en: 'Solar System' },
+  loadingText: { ru: 'Загрузка текстур космоса...', en: 'Loading cosmic textures...' },
+  pause: { ru: 'Пауза', en: 'Pause' },
+  play: { ru: 'Старт', en: 'Play' },
+  pausedBadge: { ru: 'Пауза', en: 'Paused' },
+  speed: { ru: 'Скорость', en: 'Speed' },
+  orbits: { ru: 'Орбиты', en: 'Orbits' },
+  labels: { ru: 'Подписи', en: 'Labels' },
+  overview: { ru: 'Общий вид', en: 'Overview' },
+  tour: { ru: 'Экскурсия', en: 'Tour' },
+  tourStop: { ru: 'Стоп', en: 'Stop Tour' },
+  tourTooltip: { ru: 'Авто-экскурсия (T)', en: 'Auto Tour (T)' },
+  soundOn: { ru: 'Эмбиент вкл.', en: 'Ambient On' },
+  soundOff: { ru: 'Эмбиент', en: 'Ambient' },
+  soundTitle: { ru: 'Космический эмбиент', en: 'Cosmic Ambient' },
+  volume: { ru: 'Громкость', en: 'Volume' },
+  audioSettings: { ru: 'Настройки звука', en: 'Audio Settings' },
+  audioPresetDeep: { ru: 'Глубокий космос', en: 'Deep Space' },
+  audioPresetSolar: { ru: 'Солнечный ветер', en: 'Solar Wind' },
+  audioPresetHorizon: { ru: 'Горизонт событий', en: 'Event Horizon' },
+  audioCustomTrack: { ru: 'Загрузить свой трек', en: 'Load Custom Track' },
+  audioCustomActive: { ru: 'Свой трек', en: 'Custom Track' },
+  ephemerisTitle: { ru: 'Дата симуляции (эфемериды)', en: 'Simulation Date (Ephemeris)' },
+  ephemerisToday: { ru: 'Сегодня', en: 'Today' },
+  ephemerisApollo: { ru: 'Аполлон-11 (1969)', en: 'Apollo 11 (1969)' },
+  ephemerisAlignment: { ru: 'Парад планет (2040)', en: 'Grand Alignment (2040)' },
+  ephemerisHint: {
+    ru: 'Реальные долготы планет по J2000',
+    en: 'Real J2000 heliocentric longitudes',
+  },
+  langSwitch: { ru: 'EN', en: 'RU' },
+  langTooltip: { ru: 'Switch to English', en: 'Переключить на русский' },
+  close: { ru: 'Закрыть', en: 'Close' },
+  prevBody: { ru: 'Назад', en: 'Prev' },
+  nextBody: { ru: 'Далее', en: 'Next' },
+  detailsExpand: { ru: 'Подробнее', en: 'Details' },
+  detailsCollapse: { ru: 'Свернуть', en: 'Collapse' },
+  moonsInScene: { ru: 'Спутники в сцене', en: 'Moons in Scene' },
+  backToParent: { ru: 'К планете', en: 'Back to' },
+  hintText: {
+    ru: 'Нажмите на планету или подпись · Space — пауза · T — экскурсия',
+    en: 'Click any planet or label · Space to pause · T for Tour',
+  },
+  hintTextMobile: {
+    ru: 'Коснитесь планеты · 1 палец — обзор, 2 — зум',
+    en: 'Tap a planet · 1 finger to orbit, 2 to zoom',
+  },
+  statType: { ru: 'Тип', en: 'Type' },
+  statDiameter: { ru: 'Диаметр', en: 'Diameter' },
+  statDistance: { ru: 'От Солнца', en: 'From Sun' },
+  statOrbitalPeriod: { ru: 'Год (орбита)', en: 'Orbital Period' },
+  statRotationPeriod: { ru: 'Сутки', en: 'Day Length' },
+  statTemperature: { ru: 'Температура', en: 'Temperature' },
+  statMoons: { ru: 'Спутники', en: 'Moons' },
+  factTitle: { ru: 'Космический факт', en: 'Cosmic Fact' },
+  credits: {
+    ru: 'Текстуры: Solar System Scope (NASA, CC BY 4.0)',
+    en: 'Textures: Solar System Scope (NASA, CC BY 4.0)',
+  },
+} as const;
+
+export type UiStringKey = keyof typeof UI_STRINGS;
+
+let currentLocale: Locale = readInitialLocale();
+const listeners = new Set<(locale: Locale) => void>();
+
+function readInitialLocale(): Locale {
+  if (typeof window === 'undefined') return 'ru';
+  try {
+    const saved = window.localStorage.getItem(STORAGE_KEY);
+    if (saved === 'ru' || saved === 'en') {
+      return saved;
+    }
+  } catch {
+    // Ignore storage access errors in restricted contexts
+  }
+  return 'ru';
+}
+
+export function getLocale(): Locale {
+  return currentLocale;
+}
+
+export function setLocale(locale: Locale): void {
+  if (currentLocale === locale) return;
+  currentLocale = locale;
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, locale);
+    } catch {
+      // Ignore storage access errors
+    }
+    document.documentElement.lang = locale;
+  }
+  for (const listener of listeners) {
+    listener(locale);
+  }
+}
+
+export function toggleLocale(): Locale {
+  const next: Locale = currentLocale === 'ru' ? 'en' : 'ru';
+  setLocale(next);
+  return next;
+}
+
+export function onLocaleChange(callback: (locale: Locale) => void): () => void {
+  listeners.add(callback);
+  return () => {
+    listeners.delete(callback);
+  };
+}
+
+export function t(key: UiStringKey, locale: Locale = currentLocale): string {
+  return UI_STRINGS[key][locale];
+}
+
+export function pickText(text: LocalizedText, locale: Locale = currentLocale): string {
+  return text[locale];
+}
+
+export function getAllUiKeys(): UiStringKey[] {
+  return Object.keys(UI_STRINGS) as UiStringKey[];
+}
+
+export function getUiStringsDictionary() {
+  return UI_STRINGS;
+}

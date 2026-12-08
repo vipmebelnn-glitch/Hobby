@@ -1,0 +1,257 @@
+import './styles/main.css';
+
+import { CosmicAmbient, type CosmicAmbientState } from './audio/CosmicAmbient';
+import { getBodyById, type CelestialBodyId } from './data/solarSystemData';
+import { getLocale, t, type Locale } from './i18n/translations';
+import { SolarScene } from './scene/SolarScene';
+import { HudController } from './ui/HudController';
+import { InfoPanel } from './ui/InfoPanel';
+import { LabelsOverlay } from './ui/LabelsOverlay';
+import { TourController } from './ui/TourController';
+
+interface SolarAppDebugApi {
+  getState: () => {
+    paused: boolean;
+    speed: number;
+    selectedId: CelestialBodyId | null;
+    orbitsVisible: boolean;
+    labelsVisible: boolean;
+    tourActive: boolean;
+    simDateIso: string;
+    locale: Locale;
+  };
+  selectBody: (id: CelestialBodyId | null) => void;
+  setSimDate: (isoDate: string) => void;
+  toggleTour: () => boolean;
+  getAudioState: () => CosmicAmbientState;
+}
+
+declare global {
+  interface Window {
+    __SOLAR_APP__?: SolarAppDebugApi;
+  }
+}
+
+function registerServiceWorkerInProd(): void {
+  if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      void navigator.serviceWorker.register('./sw.js').catch(() => {
+        // Ignore registration errors in unsupported contexts
+      });
+    });
+  }
+}
+
+function bootstrap(): void {
+  registerServiceWorkerInProd();
+
+  const canvasContainer = document.getElementById('canvas-container')!;
+  const labelsContainer = document.getElementById('labels-layer')!;
+  const infoPanelEl = document.getElementById('info-panel')!;
+  const loadingScreen = document.getElementById('loading-screen')!;
+  const loadingTitle = document.getElementById('loading-title')!;
+  const loadingSubtitle = document.getElementById('loading-subtitle')!;
+  const loadingBarFill = document.getElementById('loading-bar-fill')!;
+
+  const initialLocale = getLocale();
+  document.documentElement.lang = initialLocale;
+  loadingTitle.textContent = t('loadingTitle', initialLocale);
+  loadingSubtitle.textContent = t('loadingText', initialLocale);
+
+  let paused = false;
+  let simSpeed = 1.0;
+  let loaderHidden = false;
+
+  const hideLoadingScreen = (): void => {
+    if (loaderHidden) return;
+    loaderHidden = true;
+    loadingBarFill.style.width = '100%';
+    window.setTimeout(() => {
+      loadingScreen.classList.add('is-done');
+    }, 220);
+  };
+
+  const fallbackTimer = window.setTimeout(hideLoadingScreen, 3500);
+
+  const ambient = new CosmicAmbient();
+
+  const tour = new TourController({
+    onVisitBody: (id) => {
+      scene.selectBody(id);
+    },
+    onStateChange: (active) => {
+      hud.setTourUI(active);
+    },
+    onProgress: (progress) => {
+      hud.setTourProgress(progress);
+    },
+  });
+
+  const selectBodyManual = (id: CelestialBodyId | null): void => {
+    tour.stop();
+    scene.selectBody(id);
+  };
+
+  const infoPanel = new InfoPanel(infoPanelEl, {
+    onClose: () => {
+      selectBodyManual(null);
+    },
+    onNavigate: (id) => {
+      selectBodyManual(id);
+    },
+  });
+
+  const labels = new LabelsOverlay(labelsContainer, (id) => {
+    hud.dismissHint();
+    selectBodyManual(id);
+  });
+
+  const scene = new SolarScene(canvasContainer, {
+    onSelectBody: (body) => {
+      if (body) {
+        infoPanel.show(body);
+        labels.setSelected(body.id);
+        hud.setSelectedBody(body.id);
+        hud.dismissHint();
+        const depth = Math.min(1, body.orbitRadius / 126);
+        ambient.setFocusDepth(depth);
+      } else {
+        infoPanel.hide();
+        labels.setSelected(null);
+        hud.setSelectedBody(null);
+        ambient.setFocusDepth(0.2);
+      }
+    },
+    onLoadProgress: (loaded, total) => {
+      const pct = total > 0 ? Math.min(100, Math.round((loaded / total) * 100)) : 100;
+      loadingBarFill.style.width = `${Math.max(12, pct)}%`;
+      if (loaded >= total && total > 0) {
+        window.clearTimeout(fallbackTimer);
+        hideLoadingScreen();
+      }
+    },
+    onDateTick: (date) => {
+      hud.setSimDateUI(date);
+    },
+  });
+
+  const hud = new HudController({
+    onTogglePause: () => {
+      paused = !paused;
+      return paused;
+    },
+    onSpeedChange: (speed) => {
+      simSpeed = speed;
+    },
+    onToggleOrbits: () => {
+      const next = !scene.getOrbitsVisible();
+      scene.setOrbitsVisible(next);
+      return next;
+    },
+    onToggleLabels: () => {
+      const next = !labels.isVisible();
+      labels.setVisible(next);
+      return next;
+    },
+    onToggleTour: () => {
+      return tour.toggle();
+    },
+    onOverview: () => {
+      selectBodyManual(null);
+    },
+    onToggleSound: async () => {
+      return ambient.toggle();
+    },
+    onVolumeChange: (volume) => {
+      ambient.setVolume(volume);
+    },
+    onSelectPreset: (preset) => {
+      ambient.setPreset(preset);
+    },
+    onLoadCustomAudio: async (file) => {
+      return ambient.loadCustomFile(file);
+    },
+    onDateChange: (date) => {
+      tour.stop();
+      scene.setSimulationDate(date);
+    },
+    onSelectBody: (id) => {
+      selectBodyManual(id);
+    },
+    onLocaleChanged: () => {
+      labels.updateLocale();
+      infoPanel.updateLocale();
+    },
+  });
+
+  hud.setSimDateUI(scene.getSimulationDate());
+
+  window.__SOLAR_APP__ = {
+    getState: () => ({
+      paused,
+      speed: simSpeed,
+      selectedId: scene.getSelectedId(),
+      orbitsVisible: scene.getOrbitsVisible(),
+      labelsVisible: labels.isVisible(),
+      tourActive: tour.isActive(),
+      simDateIso: scene.getSimulationDate().toISOString().slice(0, 10),
+      locale: getLocale(),
+    }),
+    selectBody: (id) => {
+      if (id === null || getBodyById(id)) {
+        selectBodyManual(id);
+      }
+    },
+    setSimDate: (isoDate) => {
+      const parsed = new Date(`${isoDate}T12:00:00Z`);
+      if (!Number.isNaN(parsed.getTime())) {
+        scene.setSimulationDate(parsed);
+        hud.setSimDateUI(parsed);
+      }
+    },
+    toggleTour: () => tour.toggle(),
+    getAudioState: () => ambient.getState(),
+  };
+
+  let lastTime = performance.now();
+  let smoothedDt = 0;
+  let rafId = 0;
+
+  const animate = (now: number): void => {
+    rafId = window.requestAnimationFrame(animate);
+    const rawDt = (now - lastTime) / 1000;
+    lastTime = now;
+
+    if (document.hidden) {
+      scene.update(0, simSpeed, paused);
+      labels.updatePositions(scene.getProjectedBodies());
+      return;
+    }
+
+    const clamped = Math.min(Math.max(rawDt, 0.001), 0.05);
+    smoothedDt = smoothedDt === 0 ? clamped : smoothedDt * 0.85 + clamped * 0.15;
+
+    tour.update(smoothedDt);
+    scene.update(smoothedDt, simSpeed, paused);
+    labels.updatePositions(scene.getProjectedBodies());
+  };
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      lastTime = performance.now();
+      smoothedDt = 0;
+    }
+  });
+
+  window.addEventListener('beforeunload', () => {
+    window.cancelAnimationFrame(rafId);
+    tour.stop();
+    hud.dispose();
+    ambient.dispose();
+    scene.dispose();
+  });
+
+  rafId = window.requestAnimationFrame(animate);
+}
+
+bootstrap();

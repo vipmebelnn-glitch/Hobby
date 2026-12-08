@@ -1,0 +1,476 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { EARTH_ORBIT_DAYS, getBodyOrbitalAngleRad } from '../astronomy/ephemeris';
+import {
+  SOLAR_SYSTEM_BODIES,
+  type CelestialBodyData,
+  type CelestialBodyId,
+} from '../data/solarSystemData';
+import { CameraController, type FocusTarget } from './CameraController';
+import { CometSystem } from './CometSystem';
+import {
+  createAsteroidBelt,
+  createPlanetInstance,
+  disposePlanetInstance,
+  setOrbitHighlight,
+  type AsteroidBeltHandle,
+  type PlanetInstance,
+} from './PlanetFactory';
+import { createSkyboxAndStars, type SkyboxHandle } from './SkyboxAndStars';
+import { createSunSystem, type SunHandle } from './SunSystem';
+import { TextureLoaderSafe } from './TextureLoaderSafe';
+
+const BASE_SIM_TIME_SCALE = 0.25;
+const TWO_PI = Math.PI * 2;
+
+export interface ProjectedBodyScreenPos {
+  id: CelestialBodyId;
+  data: CelestialBodyData;
+  x: number;
+  y: number;
+  visible: boolean;
+  distanceToCamera: number;
+}
+
+export interface SolarSceneCallbacks {
+  onSelectBody: (body: CelestialBodyData | null) => void;
+  onLoadProgress?: (loaded: number, total: number) => void;
+  onDateTick?: (date: Date) => void;
+}
+
+export class SolarScene {
+  private readonly container: HTMLElement;
+  private readonly renderer: THREE.WebGLRenderer;
+  private readonly scene: THREE.Scene;
+  private readonly camera: THREE.PerspectiveCamera;
+  private readonly controls: OrbitControls;
+  private readonly cameraController: CameraController;
+  private readonly textureLoader: TextureLoaderSafe;
+
+  private readonly skybox: SkyboxHandle;
+  private readonly sun: SunHandle;
+  private readonly sunData: CelestialBodyData;
+  private readonly asteroidBelt: AsteroidBeltHandle;
+  private readonly comets: CometSystem;
+  private readonly planets = new Map<CelestialBodyId, PlanetInstance>();
+  private readonly pickTargets: THREE.Object3D[] = [];
+  private readonly orbitLines: THREE.LineLoop[] = [];
+
+  private readonly raycaster = new THREE.Raycaster();
+  private readonly pointerNdc = new THREE.Vector2();
+  private readonly tempVec = new THREE.Vector3();
+
+  private selectedId: CelestialBodyId | null = null;
+  private hoveredId: CelestialBodyId | null = null;
+  private orbitsVisible = true;
+  private elapsedTime = 0;
+  private simDate = new Date();
+  private lastReportedDayKey = '';
+  private viewportWidth: number;
+  private viewportHeight: number;
+
+  // Pointer gesture tracking (tap/click vs drag/pinch) & per-frame hover throttle
+  private activePointers = new Set<number>();
+  private pointerDownPos = { x: 0, y: 0 };
+  private hadMultiTouch = false;
+  private pendingHoverPos = { x: 0, y: 0 };
+  private hoverDirty = false;
+
+  private readonly callbacks: SolarSceneCallbacks;
+
+  constructor(container: HTMLElement, callbacks: SolarSceneCallbacks) {
+    this.container = container;
+    this.callbacks = callbacks;
+
+    const width = container.clientWidth || window.innerWidth;
+    const height = container.clientHeight || window.innerHeight;
+    this.viewportWidth = width;
+    this.viewportHeight = height;
+    const isMobile = width < 768;
+
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: 'high-performance',
+    });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setSize(width, height);
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    container.appendChild(this.renderer.domElement);
+
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color('#03050c');
+
+    this.camera = new THREE.PerspectiveCamera(48, width / height, 0.1, 2200);
+
+    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    this.controls.enableDamping = true;
+    this.controls.dampingFactor = 0.06;
+    this.controls.enablePan = false;
+    this.controls.minDistance = 1.1;
+    this.controls.maxDistance = 380;
+    this.controls.rotateSpeed = isMobile ? 0.72 : 0.85;
+    this.controls.zoomSpeed = isMobile ? 0.9 : 1.05;
+    this.controls.touches = {
+      ONE: THREE.TOUCH.ROTATE,
+      TWO: THREE.TOUCH.DOLLY_ROTATE,
+    };
+
+    this.cameraController = new CameraController(this.camera, this.controls);
+    this.textureLoader = new TextureLoaderSafe(
+      this.renderer.capabilities.getMaxAnisotropy(),
+      callbacks.onLoadProgress,
+    );
+
+    // 1. Milky Way & 3D Starfield
+    this.skybox = createSkyboxAndStars(this.textureLoader, isMobile);
+    this.scene.add(this.skybox.group);
+
+    // 2. Sun
+    const sunBody = SOLAR_SYSTEM_BODIES.find((b) => b.id === 'sun');
+    if (!sunBody) {
+      throw new Error('Sun configuration missing in SOLAR_SYSTEM_BODIES');
+    }
+    this.sunData = sunBody;
+    this.sun = createSunSystem(sunBody, this.textureLoader);
+    this.scene.add(this.sun.group);
+    this.pickTargets.push(this.sun.hitMesh);
+
+    // 3. Planets & Moon
+    for (const body of SOLAR_SYSTEM_BODIES) {
+      if (body.id === 'sun') continue;
+      const instance = createPlanetInstance(body, this.textureLoader);
+      this.planets.set(body.id, instance);
+      this.pickTargets.push(instance.hitMesh);
+      if (instance.orbitLine) {
+        this.orbitLines.push(instance.orbitLine);
+      }
+
+      if (body.parentId) {
+        const parent = this.planets.get(body.parentId);
+        if (parent) {
+          parent.positionGroup.add(instance.orbitInclinationGroup);
+        } else {
+          this.scene.add(instance.orbitInclinationGroup);
+        }
+      } else {
+        this.scene.add(instance.orbitInclinationGroup);
+      }
+    }
+
+    // 4. Asteroid Belt & Comets
+    this.asteroidBelt = createAsteroidBelt(isMobile);
+    this.scene.add(this.asteroidBelt.mesh);
+
+    this.comets = new CometSystem();
+    this.scene.add(this.comets.group);
+
+    // 5. Set real J2000 ephemeris angles for today
+    this.setSimulationDate(new Date());
+
+    this.bindEvents();
+  }
+
+  private bindEvents(): void {
+    const dom = this.renderer.domElement;
+    dom.addEventListener('pointerdown', this.onPointerDown);
+    dom.addEventListener('pointermove', this.onPointerMove);
+    dom.addEventListener('pointerup', this.onPointerUp);
+    dom.addEventListener('pointercancel', this.onPointerCancel);
+    window.addEventListener('resize', this.resize);
+  }
+
+  private onPointerDown = (e: PointerEvent): void => {
+    this.activePointers.add(e.pointerId);
+    if (this.activePointers.size > 1) {
+      this.hadMultiTouch = true;
+    } else {
+      this.hadMultiTouch = false;
+      this.pointerDownPos = { x: e.clientX, y: e.clientY };
+    }
+  };
+
+  private onPointerMove = (e: PointerEvent): void => {
+    if (e.pointerType !== 'mouse' || this.activePointers.size > 0) return;
+    this.pendingHoverPos.x = e.clientX;
+    this.pendingHoverPos.y = e.clientY;
+    this.hoverDirty = true;
+  };
+
+  private onPointerUp = (e: PointerEvent): void => {
+    const wasSinglePointer = this.activePointers.size === 1 && !this.hadMultiTouch;
+    this.activePointers.delete(e.pointerId);
+    if (this.activePointers.size === 0) {
+      this.hadMultiTouch = false;
+    }
+
+    if (!wasSinglePointer) return;
+    const dist = Math.hypot(e.clientX - this.pointerDownPos.x, e.clientY - this.pointerDownPos.y);
+    if (dist > 9) return;
+
+    const hitId = this.raycastAtClientPos(e.clientX, e.clientY);
+    if (hitId) {
+      this.selectBody(hitId);
+    }
+  };
+
+  private onPointerCancel = (e: PointerEvent): void => {
+    this.activePointers.delete(e.pointerId);
+    if (this.activePointers.size === 0) {
+      this.hadMultiTouch = false;
+    }
+  };
+
+  private raycastAtClientPos(clientX: number, clientY: number): CelestialBodyId | null {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return null;
+
+    this.pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    this.pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+
+    this.raycaster.setFromCamera(this.pointerNdc, this.camera);
+    const hits = this.raycaster.intersectObjects(this.pickTargets, false);
+    if (hits.length === 0) return null;
+
+    // Prefer direct visual mesh hit if one is close, otherwise return first intersected bodyId
+    for (const hit of hits) {
+      const id = hit.object.userData.bodyId as CelestialBodyId | undefined;
+      if (id) return id;
+    }
+    return null;
+  }
+
+  private refreshOrbitHighlights(): void {
+    for (const inst of this.planets.values()) {
+      setOrbitHighlight(
+        inst,
+        inst.data.id === this.selectedId,
+        inst.data.id === this.hoveredId,
+      );
+    }
+  }
+
+  selectBody(id: CelestialBodyId | null): void {
+    if (id === null) {
+      this.selectedId = null;
+      this.cameraController.resetOverview();
+      this.refreshOrbitHighlights();
+      this.callbacks.onSelectBody(null);
+      return;
+    }
+
+    this.selectedId = id;
+    this.refreshOrbitHighlights();
+
+    if (id === 'sun') {
+      const target: FocusTarget = {
+        data: this.sunData,
+        getWorldPosition: (out) => out.set(0, 0, 0),
+      };
+      this.cameraController.focusOn(target);
+      this.callbacks.onSelectBody(this.sunData);
+      return;
+    }
+
+    const inst = this.planets.get(id);
+    if (!inst) return;
+
+    const target: FocusTarget = {
+      data: inst.data,
+      getWorldPosition: (out) => inst.positionGroup.getWorldPosition(out),
+    };
+    this.cameraController.focusOn(target);
+    this.callbacks.onSelectBody(inst.data);
+  }
+
+  getSelectedId(): CelestialBodyId | null {
+    return this.selectedId;
+  }
+
+  setOrbitsVisible(visible: boolean): void {
+    this.orbitsVisible = visible;
+    for (const line of this.orbitLines) {
+      line.visible = visible;
+    }
+    this.comets.setOrbitsVisible(visible);
+  }
+
+  getOrbitsVisible(): boolean {
+    return this.orbitsVisible;
+  }
+
+  setSimulationDate(date: Date): void {
+    this.simDate = new Date(date.getTime());
+    for (const inst of this.planets.values()) {
+      inst.orbitAngle = getBodyOrbitalAngleRad(inst.data.id, this.simDate);
+      inst.orbitPivot.rotation.y = inst.orbitAngle;
+    }
+    this.scene.updateMatrixWorld();
+    for (const inst of this.planets.values()) {
+      inst.positionGroup.getWorldPosition(inst.worldPos);
+      inst.prevWorldPos.copy(inst.worldPos);
+    }
+    this.lastReportedDayKey = this.simDate.toISOString().slice(0, 10);
+    this.callbacks.onDateTick?.(this.simDate);
+  }
+
+  getSimulationDate(): Date {
+    return new Date(this.simDate.getTime());
+  }
+
+  update(deltaTime: number, simSpeed: number, paused: boolean): void {
+    this.elapsedTime += deltaTime;
+
+    if (this.hoverDirty && this.activePointers.size === 0) {
+      this.hoverDirty = false;
+      const hitId = this.raycastAtClientPos(this.pendingHoverPos.x, this.pendingHoverPos.y);
+      if (hitId !== this.hoveredId) {
+        this.hoveredId = hitId;
+        this.renderer.domElement.style.cursor = hitId ? 'pointer' : 'grab';
+        this.refreshOrbitHighlights();
+      }
+    }
+
+    const effectiveSpeed = simSpeed * BASE_SIM_TIME_SCALE;
+
+    this.skybox.update(this.elapsedTime);
+    this.sun.update(this.elapsedTime, deltaTime, paused, effectiveSpeed);
+    this.asteroidBelt.update(deltaTime, paused, effectiveSpeed);
+    this.comets.update(deltaTime, paused, effectiveSpeed);
+
+    if (!paused) {
+      const baseOrbitFactor = 0.14;
+      let earthDeltaRad = 0;
+
+      for (const inst of this.planets.values()) {
+        const orbitDelta = inst.data.orbitSpeed * baseOrbitFactor * effectiveSpeed * deltaTime;
+        if (inst.data.id === 'earth') {
+          earthDeltaRad = orbitDelta;
+        }
+        inst.orbitAngle += orbitDelta;
+        if (inst.orbitAngle > TWO_PI) {
+          inst.orbitAngle -= TWO_PI;
+        }
+        inst.orbitPivot.rotation.y = inst.orbitAngle;
+
+        const spinDelta = inst.data.rotationSpeed * effectiveSpeed * deltaTime;
+        inst.mesh.rotation.y += spinDelta;
+        if (Math.abs(inst.mesh.rotation.y) > TWO_PI * 10) {
+          inst.mesh.rotation.y %= TWO_PI;
+        }
+        if (inst.cloudsMesh) {
+          inst.cloudsMesh.rotation.y += spinDelta * 1.18;
+          if (Math.abs(inst.cloudsMesh.rotation.y) > TWO_PI * 10) {
+            inst.cloudsMesh.rotation.y %= TWO_PI;
+          }
+        }
+      }
+
+      if (earthDeltaRad > 0) {
+        const deltaMs = (earthDeltaRad / TWO_PI) * EARTH_ORBIT_DAYS * 86400000;
+        this.simDate = new Date(this.simDate.getTime() + deltaMs);
+        const dayKey = this.simDate.toISOString().slice(0, 10);
+        if (dayKey !== this.lastReportedDayKey) {
+          this.lastReportedDayKey = dayKey;
+          this.callbacks.onDateTick?.(this.simDate);
+        }
+      }
+    }
+
+    // Update cached world positions for labels and tracking
+    this.scene.updateMatrixWorld();
+    for (const inst of this.planets.values()) {
+      inst.prevWorldPos.copy(inst.worldPos);
+      inst.positionGroup.getWorldPosition(inst.worldPos);
+    }
+
+    this.cameraController.update(deltaTime);
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  getProjectedBodies(): ProjectedBodyScreenPos[] {
+    const width = this.viewportWidth;
+    const height = this.viewportHeight;
+    const results: ProjectedBodyScreenPos[] = [];
+
+    // Sun
+    this.tempVec.set(0, this.sunData.visualRadius + 0.9, 0);
+    const sunDist = this.camera.position.length();
+    this.tempVec.project(this.camera);
+    results.push({
+      id: 'sun',
+      data: this.sunData,
+      x: (this.tempVec.x * 0.5 + 0.5) * width,
+      y: (-this.tempVec.y * 0.5 + 0.5) * height,
+      visible: this.tempVec.z < 1 && this.tempVec.z > -1,
+      distanceToCamera: sunDist,
+    });
+
+    // Planets & Moon
+    for (const inst of this.planets.values()) {
+      const labelOffsetY =
+        inst.data.id === 'saturn'
+          ? inst.data.visualRadius + 1.4
+          : inst.data.visualRadius + 0.55;
+      this.tempVec.copy(inst.worldPos);
+      this.tempVec.y += labelOffsetY;
+      const dist = this.camera.position.distanceTo(inst.worldPos);
+      this.tempVec.project(this.camera);
+
+      const inFrustum =
+        this.tempVec.z < 1 &&
+        this.tempVec.z > -1 &&
+        this.tempVec.x >= -1.15 &&
+        this.tempVec.x <= 1.15 &&
+        this.tempVec.y >= -1.15 &&
+        this.tempVec.y <= 1.15;
+
+      results.push({
+        id: inst.data.id,
+        data: inst.data,
+        x: (this.tempVec.x * 0.5 + 0.5) * width,
+        y: (-this.tempVec.y * 0.5 + 0.5) * height,
+        visible: inFrustum,
+        distanceToCamera: dist,
+      });
+    }
+
+    return results;
+  }
+
+  resize = (): void => {
+    const width = this.container.clientWidth || window.innerWidth;
+    const height = this.container.clientHeight || window.innerHeight;
+    if (width === 0 || height === 0) return;
+
+    this.viewportWidth = width;
+    this.viewportHeight = height;
+    this.camera.aspect = width / height;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setSize(width, height);
+  };
+
+  dispose(): void {
+    const dom = this.renderer.domElement;
+    dom.removeEventListener('pointerdown', this.onPointerDown);
+    dom.removeEventListener('pointermove', this.onPointerMove);
+    dom.removeEventListener('pointerup', this.onPointerUp);
+    dom.removeEventListener('pointercancel', this.onPointerCancel);
+    window.removeEventListener('resize', this.resize);
+
+    this.controls.dispose();
+    this.skybox.dispose();
+    this.sun.dispose();
+    this.asteroidBelt.dispose();
+    this.comets.dispose();
+    for (const inst of this.planets.values()) {
+      disposePlanetInstance(inst);
+    }
+    this.planets.clear();
+    this.textureLoader.dispose();
+    this.renderer.dispose();
+    dom.remove();
+  }
+}

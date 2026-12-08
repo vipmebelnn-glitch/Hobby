@@ -1,0 +1,149 @@
+import * as THREE from 'three';
+import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import type { CelestialBodyData } from '../data/solarSystemData';
+
+export interface FocusTarget {
+  data: CelestialBodyData;
+  getWorldPosition: (out: THREE.Vector3) => THREE.Vector3;
+}
+
+interface TransitionState {
+  active: boolean;
+  elapsed: number;
+  duration: number;
+  startPos: THREE.Vector3;
+  startTarget: THREE.Vector3;
+  endOffset: THREE.Vector3;
+  fixedEndTarget?: THREE.Vector3;
+}
+
+function easeInOutCubic(t: number): number {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
+export class CameraController {
+  private readonly camera: THREE.PerspectiveCamera;
+  private readonly controls: OrbitControls;
+  private focused: FocusTarget | null = null;
+  private readonly prevFocusPos = new THREE.Vector3();
+  private readonly currentFocusPos = new THREE.Vector3();
+  private readonly deltaVec = new THREE.Vector3();
+
+  private readonly transition: TransitionState = {
+    active: false,
+    elapsed: 0,
+    duration: 1.15,
+    startPos: new THREE.Vector3(),
+    startTarget: new THREE.Vector3(),
+    endOffset: new THREE.Vector3(),
+  };
+
+  constructor(camera: THREE.PerspectiveCamera, controls: OrbitControls) {
+    this.camera = camera;
+    this.controls = controls;
+
+    // Cancel active fly-to if the user starts manually dragging or pinching
+    this.controls.addEventListener('start', () => {
+      this.transition.active = false;
+    });
+
+    this.applyImmediateOverview();
+  }
+
+  private getOverviewPosition(): THREE.Vector3 {
+    const isNarrowPortrait = this.camera.aspect < 0.85;
+    return isNarrowPortrait ? new THREE.Vector3(0, 96, 198) : new THREE.Vector3(0, 66, 144);
+  }
+
+  applyImmediateOverview(): void {
+    this.focused = null;
+    this.transition.active = false;
+    this.camera.position.copy(this.getOverviewPosition());
+    this.controls.target.set(0, 0, 0);
+    this.controls.update();
+  }
+
+  focusOn(target: FocusTarget): void {
+    this.focused = target;
+    target.getWorldPosition(this.currentFocusPos);
+    this.prevFocusPos.copy(this.currentFocusPos);
+
+    const { visualRadius, id } = target.data;
+    const isNarrowPortrait = this.camera.aspect < 0.85;
+    const baseMultiplier =
+      id === 'saturn' ? 5.6 : id === 'sun' ? 4.3 : visualRadius < 0.6 ? 4.8 : 4.2;
+    const minDist = visualRadius < 0.6 ? 1.85 : 2.8;
+    const distance = Math.max(visualRadius * baseMultiplier, minDist) * (isNarrowPortrait ? 1.28 : 1.0);
+
+    // Keep an aesthetically pleasing angled approach toward the sunlit/orbital view
+    const radialDir =
+      this.currentFocusPos.lengthSq() > 0.01
+        ? this.currentFocusPos.clone().normalize()
+        : new THREE.Vector3(0.45, 0, 0.9).normalize();
+
+    const sideDir = new THREE.Vector3(-radialDir.z, 0, radialDir.x).normalize();
+    const approachDir = radialDir
+      .clone()
+      .multiplyScalar(0.52)
+      .addScaledVector(sideDir, 0.72)
+      .add(new THREE.Vector3(0, 0.42, 0))
+      .normalize();
+
+    this.transition.active = true;
+    this.transition.elapsed = 0;
+    this.transition.duration = 1.15;
+    this.transition.startPos.copy(this.camera.position);
+    this.transition.startTarget.copy(this.controls.target);
+    this.transition.endOffset.copy(approachDir.multiplyScalar(distance));
+    this.transition.fixedEndTarget = undefined;
+  }
+
+  resetOverview(): void {
+    this.focused = null;
+    this.transition.active = true;
+    this.transition.elapsed = 0;
+    this.transition.duration = 1.2;
+    this.transition.startPos.copy(this.camera.position);
+    this.transition.startTarget.copy(this.controls.target);
+    this.transition.endOffset.copy(this.getOverviewPosition());
+    this.transition.fixedEndTarget = new THREE.Vector3(0, 0, 0);
+  }
+
+  update(deltaTime: number): void {
+    if (this.transition.active) {
+      this.transition.elapsed += deltaTime;
+      const rawT = Math.min(this.transition.elapsed / this.transition.duration, 1);
+      const t = easeInOutCubic(rawT);
+
+      const destTarget = this.focused
+        ? this.focused.getWorldPosition(this.currentFocusPos)
+        : (this.transition.fixedEndTarget ?? new THREE.Vector3(0, 0, 0));
+
+      const destPos = destTarget.clone().add(this.transition.endOffset);
+
+      this.controls.target.lerpVectors(this.transition.startTarget, destTarget, t);
+      this.camera.position.lerpVectors(this.transition.startPos, destPos, t);
+
+      if (this.focused) {
+        this.prevFocusPos.copy(this.currentFocusPos);
+      }
+
+      if (rawT >= 1) {
+        this.transition.active = false;
+      }
+      this.controls.update();
+      return;
+    }
+
+    // Live orbital tracking: carry the camera smoothly along with the focused body
+    if (this.focused) {
+      this.focused.getWorldPosition(this.currentFocusPos);
+      this.deltaVec.subVectors(this.currentFocusPos, this.prevFocusPos);
+      this.camera.position.add(this.deltaVec);
+      this.controls.target.add(this.deltaVec);
+      this.prevFocusPos.copy(this.currentFocusPos);
+    }
+
+    this.controls.update();
+  }
+}
