@@ -148,6 +148,15 @@ describe('Solar System Data, Ephemeris & Localization', () => {
     expect(circularDiff).toBeLessThan(0.01);
   });
 
+  it('has a valid bundled cosmic ambient MP3 file on disk', () => {
+    const mp3Path = path.resolve(currentDir, '../../public/audio/cosmic-ambient.mp3');
+    const buf = readFileSync(mp3Path);
+    expect(buf.length).toBeGreaterThan(1024 * 1024);
+    const isId3 = buf[0] === 0x49 && buf[1] === 0x44 && buf[2] === 0x33;
+    const isMpegSync = buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0;
+    expect(isId3 || isMpegSync).toBe(true);
+  });
+
   it('has complete RU and EN strings for every UI key and invertible speed mapping', () => {
     const dict = getUiStringsDictionary();
     for (const key of getAllUiKeys()) {

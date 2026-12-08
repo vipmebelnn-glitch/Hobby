@@ -1,4 +1,4 @@
-const CACHE_NAME = 'solar-system-3d-v1';
+const CACHE_NAME = 'solar-system-3d-v2';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -23,12 +23,19 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
+  // Never intercept Range / MP3 streaming requests
+  if (request.headers.has('range') || url.pathname.endsWith('.mp3')) {
+    return;
+  }
+
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
         .then((res) => {
-          const clone = res.clone();
-          void caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+          if (res.status === 200) {
+            const clone = res.clone();
+            void caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+          }
           return res;
         })
         .catch(async () => (await caches.match(request)) || (await caches.match('./'))),
@@ -40,7 +47,7 @@ self.addEventListener('fetch', (event) => {
     caches.match(request).then((cached) => {
       if (cached) return cached;
       return fetch(request).then((res) => {
-        if (res.ok) {
+        if (res.ok && res.status === 200) {
           const clone = res.clone();
           void caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
         }

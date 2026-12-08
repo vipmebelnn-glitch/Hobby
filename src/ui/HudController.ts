@@ -1,5 +1,5 @@
 import { formatSimDate, toDateInputValue } from '../astronomy/ephemeris';
-import type { AmbientPresetId } from '../audio/CosmicAmbient';
+import { DEFAULT_TRACK_NAME } from '../audio/CosmicAmbient';
 import {
   getBodyById,
   PRIMARY_STRIP_IDS,
@@ -17,7 +17,7 @@ export interface HudCallbacks {
   onOverview: () => void;
   onToggleSound: () => Promise<boolean>;
   onVolumeChange: (volume: number) => void;
-  onSelectPreset: (preset: AmbientPresetId) => void;
+  onUseDefaultAudio: () => Promise<string>;
   onLoadCustomAudio: (file: File) => Promise<string>;
   onDateChange: (date: Date) => void;
   onSelectBody: (id: CelestialBodyId) => void;
@@ -65,15 +65,12 @@ export class HudController {
   private readonly labelSoundEl = document.getElementById('label-sound')!;
   private readonly labelVolumeEl = document.getElementById('label-volume')!;
   private readonly volumeSlider = document.getElementById('volume-slider') as HTMLInputElement;
-  private readonly audioPresetBtns = Array.from(
-    document.querySelectorAll<HTMLButtonElement>('.audio-preset-btn'),
-  );
-  private readonly presetDeepBtn = document.getElementById('btn-preset-deep') as HTMLButtonElement;
-  private readonly presetSolarBtn = document.getElementById('btn-preset-solar') as HTMLButtonElement;
-  private readonly presetHorizonBtn = document.getElementById('btn-preset-horizon') as HTMLButtonElement;
+  private readonly audioTrackLabelEl = document.getElementById('audio-track-label')!;
+  private readonly audioTrackTitleEl = document.getElementById('audio-track-title')!;
+  private readonly audioLicenseNoteEl = document.getElementById('audio-license-note')!;
   private readonly customAudioBtn = document.getElementById('btn-custom-audio') as HTMLButtonElement;
+  private readonly defaultAudioBtn = document.getElementById('btn-default-audio') as HTMLButtonElement;
   private readonly labelCustomAudioEl = document.getElementById('label-custom-audio')!;
-  private readonly customAudioNameEl = document.getElementById('custom-audio-name')!;
   private readonly audioFileInput = document.getElementById('audio-file-input') as HTMLInputElement;
 
   private readonly tourBtn = document.getElementById('btn-tour') as HTMLButtonElement;
@@ -213,19 +210,16 @@ export class HudController {
       this.callbacks.onVolumeChange(Number(this.volumeSlider.value) / 100);
     });
 
-    for (const btn of this.audioPresetBtns) {
-      btn.addEventListener('click', () => {
-        const preset = btn.dataset.preset as AmbientPresetId | undefined;
-        if (!preset) return;
-        this.customTrackName = null;
-        this.customAudioNameEl.classList.add('is-hidden');
-        this.setActiveAudioPresetUI(preset);
-        this.callbacks.onSelectPreset(preset);
-      });
-    }
-
     this.customAudioBtn.addEventListener('click', () => {
       this.audioFileInput.click();
+    });
+
+    this.defaultAudioBtn.addEventListener('click', async () => {
+      const name = await this.callbacks.onUseDefaultAudio();
+      this.customTrackName = null;
+      this.audioTrackTitleEl.textContent = name;
+      this.defaultAudioBtn.classList.add('is-hidden');
+      this.audioLicenseNoteEl.classList.remove('is-hidden');
     });
 
     this.audioFileInput.addEventListener('change', async () => {
@@ -234,9 +228,9 @@ export class HudController {
       const trackName = await this.callbacks.onLoadCustomAudio(file);
       this.customTrackName = trackName;
       this.setSoundUI(true);
-      this.setActiveAudioPresetUI(null);
-      this.customAudioNameEl.textContent = `${t('audioCustomActive')}: ${trackName}`;
-      this.customAudioNameEl.classList.remove('is-hidden');
+      this.audioTrackTitleEl.textContent = `${t('audioCustomActive')}: ${trackName}`;
+      this.defaultAudioBtn.classList.remove('is-hidden');
+      this.audioLicenseNoteEl.classList.add('is-hidden');
       this.audioFileInput.value = '';
     });
 
@@ -429,12 +423,6 @@ export class HudController {
     this.labelSoundEl.textContent = playing ? t('soundOn') : t('soundOff');
   }
 
-  private setActiveAudioPresetUI(activePreset: AmbientPresetId | null): void {
-    for (const btn of this.audioPresetBtns) {
-      btn.classList.toggle('is-active', btn.dataset.preset === activePreset);
-    }
-  }
-
   setSelectedBody(id: CelestialBodyId | null): void {
     const body = id ? getBodyById(id) : undefined;
     const highlightId = body?.parentId ?? id;
@@ -460,15 +448,15 @@ export class HudController {
     this.soundBtn.title = `${t('soundTitle', locale)} (M)`;
     this.audioMenuBtn.title = t('audioSettings', locale);
     this.audioPopoverTitleEl.textContent = t('audioSettings', locale);
+    this.audioTrackLabelEl.textContent = t('audioTrackLabel', locale);
     this.labelVolumeEl.textContent = t('volume', locale);
     this.volumeSlider.setAttribute('aria-label', t('volume', locale));
-    this.presetDeepBtn.textContent = t('audioPresetDeep', locale);
-    this.presetSolarBtn.textContent = t('audioPresetSolar', locale);
-    this.presetHorizonBtn.textContent = t('audioPresetHorizon', locale);
     this.labelCustomAudioEl.textContent = t('audioCustomTrack', locale);
-    if (this.customTrackName) {
-      this.customAudioNameEl.textContent = `${t('audioCustomActive', locale)}: ${this.customTrackName}`;
-    }
+    this.defaultAudioBtn.textContent = t('audioDefaultTrack', locale);
+    this.audioLicenseNoteEl.textContent = t('audioLicenseNote', locale);
+    this.audioTrackTitleEl.textContent = this.customTrackName
+      ? `${t('audioCustomActive', locale)}: ${this.customTrackName}`
+      : DEFAULT_TRACK_NAME;
 
     this.dateBtn.title = t('ephemerisTitle', locale);
     this.datePopoverTitleEl.textContent = t('ephemerisTitle', locale);

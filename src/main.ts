@@ -137,8 +137,8 @@ function bootstrap(): void {
     onVolumeChange: (volume) => {
       ambient.setVolume(volume);
     },
-    onSelectPreset: (preset) => {
-      ambient.setPreset(preset);
+    onUseDefaultAudio: async () => {
+      return ambient.useDefaultTrack();
     },
     onLoadCustomAudio: async (file) => {
       return ambient.loadCustomFile(file);

@@ -104,7 +104,9 @@ export class CometSystem {
   private readonly sharedNucleusMat = new THREE.MeshBasicMaterial({ color: 0xeaf8ff });
   private readonly sharedComaTex = createComaTexture();
   private readonly sharedTailGeo = createTailConeGeometry();
-  private readonly tempDir = new THREE.Vector3();
+  private readonly tempBackDir = new THREE.Vector3();
+  private readonly tempAntiSolar = new THREE.Vector3();
+  private readonly tempIonDir = new THREE.Vector3();
   private readonly tempDustDir = new THREE.Vector3();
 
   constructor() {
@@ -216,24 +218,34 @@ export class CometSystem {
       c.headGroup.getWorldPosition(c.worldPos);
 
       const distToSun = Math.max(8, c.worldPos.length());
-      const intensity = THREE.MathUtils.clamp(28 / distToSun, 0.25, 1.35);
+      const intensity = THREE.MathUtils.clamp(28 / distToSun, 0.28, 1.35);
 
-      // Anti-solar vector in local headGroup space (parent orbitGroup has no scale)
-      const invParentQuat = c.orbitGroup.quaternion.clone().invert();
-      this.tempDir.copy(c.worldPos).normalize().applyQuaternion(invParentQuat);
+      // Backward orbital tangent in orbitGroup local space (headGroup shares orbitGroup axes)
+      this.tempBackDir
+        .set(a * Math.sin(c.angle), 0, -b * Math.cos(c.angle))
+        .normalize();
+      // Anti-solar vector in orbitGroup local space (Sun is at orbit focus 0,0,0)
+      this.tempAntiSolar.set(x, 0, z).normalize();
 
-      c.ionTail.quaternion.setFromUnitVectors(UP_AXIS, this.tempDir);
-      c.ionTail.scale.set(0.42 * intensity, 7.5 * intensity, 0.42 * intensity);
-      c.ionMat.opacity = 0.22 + 0.48 * Math.min(1, intensity);
+      // Ion tail: slender luminous core trailing behind with slight anti-solar push
+      this.tempIonDir
+        .copy(this.tempBackDir)
+        .multiplyScalar(0.72)
+        .addScaledVector(this.tempAntiSolar, 0.28)
+        .normalize();
+      c.ionTail.quaternion.setFromUnitVectors(UP_AXIS, this.tempIonDir);
+      c.ionTail.scale.set(0.34 * intensity, 9.2 * intensity, 0.34 * intensity);
+      c.ionMat.opacity = 0.24 + 0.5 * Math.min(1, intensity);
 
-      // Dust tail trails slightly behind the anti-solar line
+      // Dust tail: wider warm sweep trailing closely along the comet trajectory
       this.tempDustDir
-        .copy(this.tempDir)
-        .addScaledVector(new THREE.Vector3(-Math.sin(c.angle), 0, Math.cos(c.angle)), -0.18)
+        .copy(this.tempBackDir)
+        .multiplyScalar(0.88)
+        .addScaledVector(this.tempAntiSolar, 0.12)
         .normalize();
       c.dustTail.quaternion.setFromUnitVectors(UP_AXIS, this.tempDustDir);
-      c.dustTail.scale.set(0.85 * intensity, 5.4 * intensity, 0.85 * intensity);
-      c.dustMat.opacity = 0.14 + 0.34 * Math.min(1, intensity);
+      c.dustTail.scale.set(0.68 * intensity, 6.8 * intensity, 0.68 * intensity);
+      c.dustMat.opacity = 0.16 + 0.36 * Math.min(1, intensity);
     }
   }
 

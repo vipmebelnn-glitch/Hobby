@@ -151,6 +151,10 @@
       <!-- Audio Settings Popover -->
       <div id="audio-popover" class="hud-popover audio-popover glass-panel is-hidden" role="dialog" aria-label="Audio settings">
         <div id="audio-popover-title" class="popover-title">Настройки звука</div>
+        <div class="popover-track-card">
+          <div id="audio-track-label" class="popover-sublabel">Трек</div>
+          <div id="audio-track-title" class="popover-track-name">Stellardrone — Eternity</div>
+        </div>
         <div class="popover-volume-row">
           <span id="label-volume" class="popover-sublabel">Громкость</span>
           <input
@@ -163,15 +167,13 @@
             aria-label="Громкость"
           />
         </div>
-        <div class="popover-presets">
-          <button type="button" class="popover-chip audio-preset-btn is-active" data-preset="deep-space" id="btn-preset-deep">Глубокий космос</button>
-          <button type="button" class="popover-chip audio-preset-btn" data-preset="solar-wind" id="btn-preset-solar">Солнечный ветер</button>
-          <button type="button" class="popover-chip audio-preset-btn" data-preset="event-horizon" id="btn-preset-horizon">Горизонт событий</button>
-        </div>
         <button type="button" id="btn-custom-audio" class="popover-upload-btn">
           <span id="label-custom-audio">Загрузить свой трек</span>
         </button>
-        <div id="custom-audio-name" class="popover-hint is-hidden"></div>
+        <button type="button" id="btn-default-audio" class="popover-chip is-hidden">
+          Стандартный трек (Eternity)
+        </button>
+        <div id="audio-license-note" class="popover-hint">Музыка: Stellardrone — Eternity (CC BY 3.0)</div>
         <input id="audio-file-input" type="file" accept="audio/*" class="is-hidden" />
       </div>
 
