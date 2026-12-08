@@ -1169,6 +1169,7 @@ body {
     top: max(10px, env(safe-area-inset-top));
     left: max(10px, env(safe-area-inset-left));
     right: max(10px, env(safe-area-inset-right));
+    align-items: flex-start;
     gap: 8px;
   }
 
@@ -1212,7 +1213,7 @@ body {
   .date-popover,
   .audio-popover,
   .vr-popover {
-    top: calc(max(10px, env(safe-area-inset-top)) + 44px);
+    top: calc(max(10px, env(safe-area-inset-top)) + 78px);
     left: max(10px, env(safe-area-inset-left));
     right: max(10px, env(safe-area-inset-right));
     width: auto;
@@ -1230,9 +1231,19 @@ body {
   }
 
   .hint-pill {
-    top: calc(max(10px, env(safe-area-inset-top)) + 48px);
-    font-size: 11px;
-    padding: 5px 10px;
+    top: calc(max(10px, env(safe-area-inset-top)) + 36px);
+    left: max(10px, env(safe-area-inset-left));
+    transform: none;
+    max-width: calc(100vw - 172px);
+    font-size: 10.5px;
+    line-height: 1.25;
+    padding: 4px 8px 4px 10px;
+    gap: 6px;
+    border-radius: 14px;
+  }
+
+  .hint-pill.is-hidden {
+    transform: translateY(-8px);
   }
 
   .hud-bottom {

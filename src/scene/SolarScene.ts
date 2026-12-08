@@ -39,7 +39,11 @@ export interface SolarSceneCallbacks {
   onSelectBody: (body: CelestialBodyData | null) => void;
   onLoadProgress?: (loaded: number, total: number) => void;
   onDateTick?: (date: Date) => void;
+  onVrSelectBody?: (id: CelestialBodyId | null) => void;
   onVrTogglePause?: () => boolean;
+  onVrToggleTour?: () => boolean;
+  onVrToggleOrbits?: () => boolean;
+  onVrToggleLabels?: () => boolean;
   onVrSessionChange?: (inVr: boolean) => void;
   initialQuality?: TextureQuality;
 }
@@ -191,8 +195,17 @@ export class SolarScene {
       this.vrRig,
       this.pickTargets,
       {
-        onSelectBody: (id) => this.selectBody(id),
+        onSelectBody: (id) => {
+          if (this.callbacks.onVrSelectBody) {
+            this.callbacks.onVrSelectBody(id);
+          } else {
+            this.selectBody(id);
+          }
+        },
         onTogglePause: () => this.callbacks.onVrTogglePause?.() ?? false,
+        onToggleTour: () => this.callbacks.onVrToggleTour?.() ?? false,
+        onToggleOrbits: () => this.callbacks.onVrToggleOrbits?.() ?? this.orbitsVisible,
+        onToggleLabels: () => this.callbacks.onVrToggleLabels?.() ?? true,
         onSessionChange: (inVr) => {
           this.controls.enabled = !inVr;
           this.callbacks.onVrSessionChange?.(inVr);
@@ -362,6 +375,7 @@ export class SolarScene {
       line.visible = visible;
     }
     this.comets.setOrbitsVisible(visible);
+    this.vrController.setOrbitsState(visible);
   }
 
   getOrbitsVisible(): boolean {
@@ -499,6 +513,18 @@ export class SolarScene {
 
   syncVrPauseState(paused: boolean): void {
     this.vrController.setPausedState(paused);
+  }
+
+  syncVrTourState(active: boolean): void {
+    this.vrController.setTourState(active);
+  }
+
+  syncVrOrbitsState(visible: boolean): void {
+    this.vrController.setOrbitsState(visible);
+  }
+
+  syncVrLabelsState(visible: boolean): void {
+    this.vrController.setLabelsState(visible);
   }
 
   getProjectedBodies(): ProjectedBodyScreenPos[] {

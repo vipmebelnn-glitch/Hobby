@@ -191,14 +191,12 @@ export class HudController {
 
     this.orbitsBtn.addEventListener('click', () => {
       const active = this.callbacks.onToggleOrbits();
-      this.orbitsBtn.classList.toggle('is-active', active);
-      this.orbitsBtn.setAttribute('aria-pressed', String(active));
+      this.setOrbitsUI(active);
     });
 
     this.labelsBtn.addEventListener('click', () => {
       const active = this.callbacks.onToggleLabels();
-      this.labelsBtn.classList.toggle('is-active', active);
-      this.labelsBtn.setAttribute('aria-pressed', String(active));
+      this.setLabelsUI(active);
     });
 
     this.overviewBtn.addEventListener('click', () => {
@@ -371,14 +369,12 @@ export class HudController {
         break;
       case 'KeyO': {
         const active = this.callbacks.onToggleOrbits();
-        this.orbitsBtn.classList.toggle('is-active', active);
-        this.orbitsBtn.setAttribute('aria-pressed', String(active));
+        this.setOrbitsUI(active);
         break;
       }
       case 'KeyL': {
         const active = this.callbacks.onToggleLabels();
-        this.labelsBtn.classList.toggle('is-active', active);
-        this.labelsBtn.setAttribute('aria-pressed', String(active));
+        this.setLabelsUI(active);
         break;
       }
       case 'KeyM':
@@ -467,6 +463,16 @@ export class HudController {
     if (!active) {
       this.tourProgressFillEl.style.width = '0%';
     }
+  }
+
+  setOrbitsUI(active: boolean): void {
+    this.orbitsBtn.classList.toggle('is-active', active);
+    this.orbitsBtn.setAttribute('aria-pressed', String(active));
+  }
+
+  setLabelsUI(active: boolean): void {
+    this.labelsBtn.classList.toggle('is-active', active);
+    this.labelsBtn.setAttribute('aria-pressed', String(active));
   }
 
   setTourProgress(progress0to1: number): void {

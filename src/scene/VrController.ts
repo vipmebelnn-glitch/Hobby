@@ -23,6 +23,9 @@ export interface VrBodyTarget {
 export interface VrControllerCallbacks {
   onSelectBody: (id: CelestialBodyId | null) => void;
   onTogglePause: () => boolean;
+  onToggleTour: () => boolean;
+  onToggleOrbits: () => boolean;
+  onToggleLabels: () => boolean;
   onSessionChange: (inVr: boolean) => void;
   getBodyTarget: (id: CelestialBodyId) => VrBodyTarget | null;
   getCameraResetState: () => { pos: THREE.Vector3; target: THREE.Vector3 };
@@ -30,7 +33,14 @@ export interface VrControllerCallbacks {
 }
 
 interface PanelButtonRect {
-  action: 'prev' | 'pause' | 'overview' | 'next';
+  action: 'prev' | 'pause' | 'overview' | 'next' | 'tour' | 'orbits' | 'labels' | 'help';
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+interface HelpButtonRect {
   x: number;
   y: number;
   w: number;
@@ -53,15 +63,27 @@ interface VrFlyTransition {
 }
 
 const PANEL_CANVAS_W = 1024;
-const PANEL_CANVAS_H = 640;
-const PANEL_BUTTON_Y = 544;
-const PANEL_BUTTON_H = 60;
+const PANEL_CANVAS_H = 712;
+const PANEL_ROW1_Y = 544;
+const PANEL_ROW2_Y = 616;
+const PANEL_BUTTON_H = 56;
 
 const BUTTON_RECTS: PanelButtonRect[] = [
-  { action: 'prev', x: 48, y: PANEL_BUTTON_Y, w: 214, h: PANEL_BUTTON_H },
-  { action: 'pause', x: 282, y: PANEL_BUTTON_Y, w: 222, h: PANEL_BUTTON_H },
-  { action: 'overview', x: 524, y: PANEL_BUTTON_Y, w: 222, h: PANEL_BUTTON_H },
-  { action: 'next', x: 766, y: PANEL_BUTTON_Y, w: 210, h: PANEL_BUTTON_H },
+  { action: 'prev', x: 48, y: PANEL_ROW1_Y, w: 214, h: PANEL_BUTTON_H },
+  { action: 'pause', x: 282, y: PANEL_ROW1_Y, w: 222, h: PANEL_BUTTON_H },
+  { action: 'overview', x: 524, y: PANEL_ROW1_Y, w: 222, h: PANEL_BUTTON_H },
+  { action: 'next', x: 766, y: PANEL_ROW1_Y, w: 210, h: PANEL_BUTTON_H },
+  { action: 'tour', x: 48, y: PANEL_ROW2_Y, w: 214, h: PANEL_BUTTON_H },
+  { action: 'orbits', x: 282, y: PANEL_ROW2_Y, w: 222, h: PANEL_BUTTON_H },
+  { action: 'labels', x: 524, y: PANEL_ROW2_Y, w: 222, h: PANEL_BUTTON_H },
+  { action: 'help', x: 766, y: PANEL_ROW2_Y, w: 210, h: PANEL_BUTTON_H },
+];
+
+const HELP_CANVAS_W = 1024;
+const HELP_CANVAS_H = 720;
+const HELP_CLOSE_RECTS: HelpButtonRect[] = [
+  { x: 938, y: 28, w: 54, h: 54 },
+  { x: 312, y: 626, w: 400, h: 64 },
 ];
 
 function easeInOutCubic(t: number): number {
@@ -132,6 +154,10 @@ export class VrController {
   private readonly infoPanelTex: THREE.CanvasTexture;
   private readonly infoPanelMesh: THREE.Mesh;
 
+  private readonly helpPanelCanvas = document.createElement('canvas');
+  private readonly helpPanelTex: THREE.CanvasTexture;
+  private readonly helpPanelMesh: THREE.Mesh;
+
   private readonly raycaster = new THREE.Raycaster();
   private readonly tempMatrix = new THREE.Matrix4();
   private readonly tempVec = new THREE.Vector3();
@@ -157,9 +183,17 @@ export class VrController {
   private focusedTarget: VrBodyTarget | null = null;
   private currentPanelBody: CelestialBodyData | null = null;
   private isPaused = false;
+  private tourActive = false;
+  private orbitsEnabled = true;
+  private labelsEnabled = true;
   private hoveredButton: PanelButtonRect['action'] | null = null;
-  private prevTriggerPausePressed = false;
+  private hoveredHelpClose = false;
+  private prevPausePressed = false;
   private prevOverviewPressed = false;
+  private prevTourPressed = false;
+  private prevOrbitsPressed = false;
+  private prevLabelsPressed = false;
+  private prevHelpPressed = false;
   private sessionActive = false;
 
   constructor(
@@ -245,7 +279,7 @@ export class VrController {
     this.infoPanelTex = new THREE.CanvasTexture(this.infoPanelCanvas);
     this.infoPanelTex.colorSpace = THREE.SRGBColorSpace;
 
-    const panelGeo = new THREE.PlaneGeometry(2.3, 1.44);
+    const panelGeo = new THREE.PlaneGeometry(2.3, 1.6);
     const panelMat = new THREE.MeshBasicMaterial({
       map: this.infoPanelTex,
       transparent: true,
@@ -258,9 +292,37 @@ export class VrController {
     this.infoPanelMesh.visible = false;
     this.vrRig.add(this.infoPanelMesh);
 
-    // 4. Listen for WebXR session lifecycle
+    // 4. Setup Startup 3D Controls Welcome / Help Panel inside vrRig
+    this.helpPanelCanvas.width = HELP_CANVAS_W;
+    this.helpPanelCanvas.height = HELP_CANVAS_H;
+    this.helpPanelTex = new THREE.CanvasTexture(this.helpPanelCanvas);
+    this.helpPanelTex.colorSpace = THREE.SRGBColorSpace;
+
+    const helpGeo = new THREE.PlaneGeometry(2.24, 1.58);
+    const helpMat = new THREE.MeshBasicMaterial({
+      map: this.helpPanelTex,
+      transparent: true,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    this.helpPanelMesh = new THREE.Mesh(helpGeo, helpMat);
+    this.helpPanelMesh.position.set(0, 1.38, -2.15);
+    this.helpPanelMesh.rotation.set(-0.04, 0, 0);
+    this.helpPanelMesh.visible = false;
+    this.vrRig.add(this.helpPanelMesh);
+
+    // 5. Listen for WebXR session lifecycle
     this.renderer.xr.addEventListener('sessionstart', this.onSessionStart);
     this.renderer.xr.addEventListener('sessionend', this.onSessionEnd);
+  }
+
+  private resetButtonStates(): void {
+    this.prevPausePressed = false;
+    this.prevOverviewPressed = false;
+    this.prevTourPressed = false;
+    this.prevOrbitsPressed = false;
+    this.prevLabelsPressed = false;
+    this.prevHelpPressed = false;
   }
 
   private onSessionStart = (): void => {
@@ -275,10 +337,12 @@ export class VrController {
     this.flyTransition.active = false;
     this.focusedTarget = null;
     this.infoPanelMesh.visible = false;
-    this.labelsGroup.visible = true;
+    this.labelsGroup.visible = this.labelsEnabled;
+    this.resetButtonStates();
     for (const c of this.controllerVisuals) {
       c.grip.visible = true;
     }
+    this.setHelpVisible(true);
     this.callbacks.onSessionChange(true);
   };
 
@@ -287,7 +351,9 @@ export class VrController {
     this.flyTransition.active = false;
     this.focusedTarget = null;
     this.infoPanelMesh.visible = false;
+    this.setHelpVisible(false);
     this.labelsGroup.visible = false;
+    this.resetButtonStates();
     for (const c of this.controllerVisuals) {
       c.grip.visible = false;
       c.reticle.visible = false;
@@ -321,6 +387,42 @@ export class VrController {
 
   setPausedState(paused: boolean): void {
     this.isPaused = paused;
+    if (this.currentPanelBody && this.infoPanelMesh.visible) {
+      this.redrawInfoPanel();
+    }
+  }
+
+  setTourState(active: boolean): void {
+    this.tourActive = active;
+    if (this.currentPanelBody && this.infoPanelMesh.visible) {
+      this.redrawInfoPanel();
+    }
+  }
+
+  setOrbitsState(visible: boolean): void {
+    this.orbitsEnabled = visible;
+    if (this.currentPanelBody && this.infoPanelMesh.visible) {
+      this.redrawInfoPanel();
+    }
+  }
+
+  setLabelsState(visible: boolean): void {
+    this.labelsEnabled = visible;
+    if (this.isPresenting()) {
+      this.labelsGroup.visible = visible;
+    }
+    if (this.currentPanelBody && this.infoPanelMesh.visible) {
+      this.redrawInfoPanel();
+    }
+  }
+
+  private setHelpVisible(visible: boolean): void {
+    this.helpPanelMesh.visible = visible;
+    if (visible) {
+      this.redrawHelpPanel();
+    } else {
+      this.hoveredHelpClose = false;
+    }
     if (this.currentPanelBody && this.infoPanelMesh.visible) {
       this.redrawInfoPanel();
     }
@@ -360,6 +462,111 @@ export class VrController {
     if (this.currentPanelBody && this.infoPanelMesh.visible) {
       this.redrawInfoPanel();
     }
+    if (this.helpPanelMesh.visible) {
+      this.redrawHelpPanel();
+    }
+  }
+
+  private redrawHelpPanel(): void {
+    const ctx = this.helpPanelCanvas.getContext('2d');
+    if (!ctx) return;
+
+    const locale = getLocale();
+    ctx.clearRect(0, 0, HELP_CANVAS_W, HELP_CANVAS_H);
+
+    // Dark glass card with cyan accent border
+    drawRoundedRect(ctx, 8, 8, HELP_CANVAS_W - 16, HELP_CANVAS_H - 16, 32);
+    ctx.fillStyle = 'rgba(7, 13, 30, 0.95)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(110, 220, 255, 0.48)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+
+    // Header
+    ctx.font = '700 36px Inter, Segoe UI, system-ui, sans-serif';
+    ctx.fillStyle = '#f2f6ff';
+    ctx.fillText(t('vrHelpTitle', locale), 44, 58, 860);
+
+    ctx.font = '400 20px Inter, Segoe UI, system-ui, sans-serif';
+    ctx.fillStyle = '#9fc5f8';
+    ctx.fillText(t('vrHelpSubtitle', locale), 44, 102, 880);
+
+    // Top-right close icon button
+    const topClose = HELP_CLOSE_RECTS[0];
+    drawRoundedRect(ctx, topClose.x, topClose.y, topClose.w, topClose.h, 16);
+    ctx.fillStyle = this.hoveredHelpClose ? 'rgba(92, 165, 255, 0.42)' : 'rgba(255, 255, 255, 0.08)';
+    ctx.fill();
+    ctx.strokeStyle = this.hoveredHelpClose ? '#9ce6ff' : 'rgba(145, 178, 255, 0.34)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.font = '600 28px Inter, Segoe UI, system-ui, sans-serif';
+    ctx.fillStyle = '#eef4ff';
+    ctx.textAlign = 'center';
+    ctx.fillText('×', topClose.x + topClose.w / 2, topClose.y + topClose.h / 2);
+    ctx.textAlign = 'left';
+
+    // Controls list (2 columns: 5 on left, 4 on right)
+    const rows = [
+      { key: t('vrCtrlTriggerKey', locale), desc: t('vrCtrlTriggerDesc', locale) },
+      { key: t('vrCtrlLeftStickKey', locale), desc: t('vrCtrlLeftStickDesc', locale) },
+      { key: t('vrCtrlRightStickKey', locale), desc: t('vrCtrlRightStickDesc', locale) },
+      { key: t('vrCtrlXKey', locale), desc: t('vrCtrlXDesc', locale) },
+      { key: t('vrCtrlYKey', locale), desc: t('vrCtrlYDesc', locale) },
+      { key: t('vrCtrlLeftGripKey', locale), desc: t('vrCtrlLeftGripDesc', locale) },
+      { key: t('vrCtrlAKey', locale), desc: t('vrCtrlADesc', locale) },
+      { key: t('vrCtrlBKey', locale), desc: t('vrCtrlBDesc', locale) },
+      { key: t('vrCtrlRightGripKey', locale), desc: t('vrCtrlRightGripDesc', locale) },
+    ];
+
+    const colW = 458;
+    const rowH = 78;
+    rows.forEach((item, idx) => {
+      const col = idx < 5 ? 0 : 1;
+      const row = idx < 5 ? idx : idx - 5;
+      const cx = 44 + col * (colW + 20);
+      const cy = 144 + row * (rowH + 12);
+
+      drawRoundedRect(ctx, cx, cy, colW, rowH, 16);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(145, 178, 255, 0.2)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.font = '700 18px Inter, Segoe UI, system-ui, sans-serif';
+      ctx.fillStyle = '#9ce6ff';
+      ctx.fillText(item.key.toUpperCase(), cx + 18, cy + 25, colW - 36);
+
+      ctx.font = '500 19px Inter, Segoe UI, system-ui, sans-serif';
+      ctx.fillStyle = '#eef4ff';
+      ctx.fillText(item.desc, cx + 18, cy + 54, colW - 36);
+    });
+
+    // Bottom primary close button
+    const bottomClose = HELP_CLOSE_RECTS[1];
+    drawRoundedRect(ctx, bottomClose.x, bottomClose.y, bottomClose.w, bottomClose.h, 18);
+    ctx.fillStyle = this.hoveredHelpClose ? 'rgba(66, 155, 255, 0.55)' : 'rgba(42, 98, 178, 0.42)';
+    ctx.fill();
+    ctx.strokeStyle = this.hoveredHelpClose ? '#b6eeff' : 'rgba(122, 210, 255, 0.65)';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    ctx.font = '700 24px Inter, Segoe UI, system-ui, sans-serif';
+    ctx.fillStyle = '#f5f9ff';
+    ctx.textAlign = 'center';
+    ctx.fillText(
+      t('vrHelpClose', locale),
+      bottomClose.x + bottomClose.w / 2,
+      bottomClose.y + bottomClose.h / 2,
+      bottomClose.w - 32,
+    );
+    ctx.textAlign = 'left';
+
+    this.helpPanelTex.needsUpdate = true;
   }
 
   private redrawInfoPanel(): void {
@@ -453,7 +660,7 @@ export class VrController {
       ctx.fillText(line, 68, 484 + idx * 24);
     });
 
-    // Bottom 4 interactive buttons
+    // Bottom 2 rows of 4 interactive buttons
     const currentIdx = SOLAR_SYSTEM_BODIES.findIndex((b) => b.id === body.id);
     const prevBody =
       SOLAR_SYSTEM_BODIES[(currentIdx - 1 + SOLAR_SYSTEM_BODIES.length) % SOLAR_SYSTEM_BODIES.length];
@@ -464,19 +671,41 @@ export class VrController {
       pause: this.isPaused ? t('play', locale) : t('pause', locale),
       overview: t('overview', locale),
       next: `${pickText(nextBody.name, locale)} →`,
+      tour: this.tourActive ? t('tourStop', locale) : t('tour', locale),
+      orbits: t('orbits', locale),
+      labels: t('labels', locale),
+      help: t('vrHelpBtn', locale),
+    };
+
+    const activeButtons: Partial<Record<PanelButtonRect['action'], boolean>> = {
+      tour: this.tourActive,
+      orbits: this.orbitsEnabled,
+      labels: this.labelsEnabled,
+      help: this.helpPanelMesh.visible,
     };
 
     for (const rect of BUTTON_RECTS) {
       const hovered = this.hoveredButton === rect.action;
+      const active = Boolean(activeButtons[rect.action]);
       drawRoundedRect(ctx, rect.x, rect.y, rect.w, rect.h, 16);
-      ctx.fillStyle = hovered ? 'rgba(92, 145, 255, 0.42)' : 'rgba(255, 255, 255, 0.08)';
+      if (hovered) {
+        ctx.fillStyle = 'rgba(92, 145, 255, 0.44)';
+      } else if (active) {
+        ctx.fillStyle = 'rgba(54, 108, 194, 0.34)';
+      } else {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+      }
       ctx.fill();
-      ctx.strokeStyle = hovered ? '#9ce6ff' : 'rgba(145, 178, 255, 0.28)';
+      ctx.strokeStyle = hovered
+        ? '#9ce6ff'
+        : active
+          ? 'rgba(122, 210, 255, 0.65)'
+          : 'rgba(145, 178, 255, 0.28)';
       ctx.lineWidth = 2;
       ctx.stroke();
 
-      ctx.font = '600 22px Inter, Segoe UI, system-ui, sans-serif';
-      ctx.fillStyle = '#f2f6ff';
+      ctx.font = '600 21px Inter, Segoe UI, system-ui, sans-serif';
+      ctx.fillStyle = active || hovered ? '#ffffff' : '#dbe7ff';
       ctx.textAlign = 'center';
       ctx.fillText(buttonLabels[rect.action], rect.x + rect.w / 2, rect.y + rect.h / 2, rect.w - 20);
       ctx.textAlign = 'left';
@@ -494,6 +723,14 @@ export class VrController {
       }
     }
     return null;
+  }
+
+  private isHelpCloseAtUv(uv: THREE.Vector2): boolean {
+    const px = uv.x * HELP_CANVAS_W;
+    const py = (1 - uv.y) * HELP_CANVAS_H;
+    return HELP_CLOSE_RECTS.some(
+      (rect) => px >= rect.x && px <= rect.x + rect.w && py >= rect.y && py <= rect.y + rect.h,
+    );
   }
 
   focusBodyInVr(id: CelestialBodyId | null): void {
@@ -557,7 +794,18 @@ export class VrController {
     this.raycaster.ray.origin.setFromMatrixPosition(grip.matrixWorld);
     this.raycaster.ray.direction.set(0, 0, -1).applyMatrix4(this.tempMatrix);
 
-    // 1. Check 3D Info Panel buttons first
+    // 1. Check Startup Controls Help Panel first
+    if (this.helpPanelMesh.visible) {
+      const helpHits = this.raycaster.intersectObject(this.helpPanelMesh, false);
+      if (helpHits.length > 0 && helpHits[0].uv) {
+        if (this.isHelpCloseAtUv(helpHits[0].uv)) {
+          this.setHelpVisible(false);
+        }
+        return;
+      }
+    }
+
+    // 2. Check 3D Info Panel buttons
     if (this.infoPanelMesh.visible) {
       const panelHits = this.raycaster.intersectObject(this.infoPanelMesh, false);
       if (panelHits.length > 0 && panelHits[0].uv) {
@@ -569,7 +817,7 @@ export class VrController {
       }
     }
 
-    // 2. Check planets / Sun / moons
+    // 3. Check planets / Sun / moons
     const hits = this.raycaster.intersectObjects(this.pickTargets, false);
     if (hits.length > 0) {
       const bodyId = hits[0].object.userData.bodyId as CelestialBodyId | undefined;
@@ -587,6 +835,22 @@ export class VrController {
     }
     if (action === 'overview') {
       this.callbacks.onSelectBody(null);
+      return;
+    }
+    if (action === 'tour') {
+      this.setTourState(this.callbacks.onToggleTour());
+      return;
+    }
+    if (action === 'orbits') {
+      this.setOrbitsState(this.callbacks.onToggleOrbits());
+      return;
+    }
+    if (action === 'labels') {
+      this.setLabelsState(this.callbacks.onToggleLabels());
+      return;
+    }
+    if (action === 'help') {
+      this.setHelpVisible(!this.helpPanelMesh.visible);
       return;
     }
 
@@ -615,6 +879,10 @@ export class VrController {
 
     let pausePressed = false;
     let overviewPressed = false;
+    let tourPressed = false;
+    let orbitsPressed = false;
+    let labelsPressed = false;
+    let helpPressed = false;
 
     const flySpeed = this.focusedTarget && this.focusedTarget.data.visualRadius < 1.5 ? 10 : 26;
 
@@ -637,6 +905,10 @@ export class VrController {
             this.vrRig.position.addScaledVector(this.tempRight, xAxis * flySpeed * deltaTime);
           }
         }
+        // Left controller buttons: X = Tour, Y = Orbits, Grip = Labels
+        if (gp.buttons[4]?.pressed) tourPressed = true;
+        if (gp.buttons[5]?.pressed) orbitsPressed = true;
+        if (gp.buttons[1]?.pressed) labelsPressed = true;
       } else if (source.handedness === 'right') {
         if (Math.abs(xAxis) > 0.15) {
           this.vrRig.rotation.y -= xAxis * 1.15 * deltaTime;
@@ -646,26 +918,52 @@ export class VrController {
           this.focusedTarget = null;
           this.vrRig.position.y += -yAxis * (flySpeed * 0.7) * deltaTime;
         }
+        // Right controller buttons: A = Pause, B = Overview, Grip = Controls Help
+        if (gp.buttons[4]?.pressed) pausePressed = true;
+        if (gp.buttons[5]?.pressed) overviewPressed = true;
+        if (gp.buttons[1]?.pressed) helpPressed = true;
+      } else {
+        if (gp.buttons[4]?.pressed) pausePressed = true;
+        if (gp.buttons[5]?.pressed) overviewPressed = true;
+        if (gp.buttons[1]?.pressed) tourPressed = true;
       }
-
-      if (gp.buttons[4]?.pressed) pausePressed = true;
-      if (gp.buttons[5]?.pressed) overviewPressed = true;
     }
 
-    if (pausePressed && !this.prevTriggerPausePressed) {
+    if (pausePressed && !this.prevPausePressed) {
       const nextPaused = this.callbacks.onTogglePause();
       this.setPausedState(nextPaused);
     }
-    this.prevTriggerPausePressed = pausePressed;
+    this.prevPausePressed = pausePressed;
 
     if (overviewPressed && !this.prevOverviewPressed) {
       this.callbacks.onSelectBody(null);
     }
     this.prevOverviewPressed = overviewPressed;
+
+    if (tourPressed && !this.prevTourPressed) {
+      this.setTourState(this.callbacks.onToggleTour());
+    }
+    this.prevTourPressed = tourPressed;
+
+    if (orbitsPressed && !this.prevOrbitsPressed) {
+      this.setOrbitsState(this.callbacks.onToggleOrbits());
+    }
+    this.prevOrbitsPressed = orbitsPressed;
+
+    if (labelsPressed && !this.prevLabelsPressed) {
+      this.setLabelsState(this.callbacks.onToggleLabels());
+    }
+    this.prevLabelsPressed = labelsPressed;
+
+    if (helpPressed && !this.prevHelpPressed) {
+      this.setHelpVisible(!this.helpPanelMesh.visible);
+    }
+    this.prevHelpPressed = helpPressed;
   }
 
   private updateControllerRays(): void {
     let nextHoveredButton: PanelButtonRect['action'] | null = null;
+    let nextHoveredHelpClose = false;
 
     for (const c of this.controllerVisuals) {
       this.tempMatrix.identity().extractRotation(c.grip.matrixWorld);
@@ -675,7 +973,18 @@ export class VrController {
       let hitDist = 80;
       let hasHit = false;
 
-      if (this.infoPanelMesh.visible) {
+      if (this.helpPanelMesh.visible) {
+        const helpHits = this.raycaster.intersectObject(this.helpPanelMesh, false);
+        if (helpHits.length > 0) {
+          hitDist = helpHits[0].distance;
+          hasHit = true;
+          if (helpHits[0].uv && this.isHelpCloseAtUv(helpHits[0].uv)) {
+            nextHoveredHelpClose = true;
+          }
+        }
+      }
+
+      if (!hasHit && this.infoPanelMesh.visible) {
         const panelHits = this.raycaster.intersectObject(this.infoPanelMesh, false);
         if (panelHits.length > 0) {
           hitDist = panelHits[0].distance;
@@ -708,9 +1017,17 @@ export class VrController {
         this.redrawInfoPanel();
       }
     }
+
+    if (nextHoveredHelpClose !== this.hoveredHelpClose) {
+      this.hoveredHelpClose = nextHoveredHelpClose;
+      if (this.helpPanelMesh.visible) {
+        this.redrawHelpPanel();
+      }
+    }
   }
 
   private updateLabelSprites(): void {
+    if (!this.labelsGroup.visible) return;
     for (const [id, entry] of this.labelSprites.entries()) {
       const target = this.callbacks.getBodyTarget(id);
       if (!target) continue;
@@ -771,6 +1088,9 @@ export class VrController {
     this.infoPanelMesh.geometry.dispose();
     (this.infoPanelMesh.material as THREE.Material).dispose();
     this.infoPanelTex.dispose();
+    this.helpPanelMesh.geometry.dispose();
+    (this.helpPanelMesh.material as THREE.Material).dispose();
+    this.helpPanelTex.dispose();
 
     for (const entry of this.labelSprites.values()) {
       entry.tex.dispose();

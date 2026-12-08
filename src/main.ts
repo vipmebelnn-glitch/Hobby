@@ -104,6 +104,7 @@ function bootstrap(): void {
     },
     onStateChange: (active) => {
       hud.setTourUI(active);
+      scene?.syncVrTourState(active);
     },
     onProgress: (progress) => {
       hud.setTourProgress(progress);
@@ -146,6 +147,7 @@ function bootstrap(): void {
     onToggleLabels: () => {
       const next = !labels.isVisible();
       labels.setVisible(next);
+      scene?.syncVrLabelsState(next);
       return next;
     },
     onToggleTour: () => {
@@ -207,10 +209,28 @@ function bootstrap(): void {
 
   const activeScene = new SolarScene(canvasContainer, {
     initialQuality,
+    onVrSelectBody: (id) => {
+      selectBodyManual(id);
+    },
     onVrTogglePause: () => {
       paused = !paused;
       hud.setPausedUI(paused);
       return paused;
+    },
+    onVrToggleTour: () => {
+      return tour.toggle();
+    },
+    onVrToggleOrbits: () => {
+      const next = !(scene?.getOrbitsVisible() ?? true);
+      scene?.setOrbitsVisible(next);
+      hud.setOrbitsUI(next);
+      return next;
+    },
+    onVrToggleLabels: () => {
+      const next = !labels.isVisible();
+      labels.setVisible(next);
+      hud.setLabelsUI(next);
+      return next;
     },
     onVrSessionChange: (inVr) => {
       hud.setVrActive(inVr);
