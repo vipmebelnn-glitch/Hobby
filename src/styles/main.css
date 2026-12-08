@@ -817,6 +817,7 @@ body {
 
 .info-panel.is-details-open {
   width: min(440px, calc(100vw - 32px));
+  max-height: calc(100dvh - 160px);
 }
 
 .info-panel.is-open {
@@ -1093,8 +1094,8 @@ body {
 
 .info-detail-text {
   margin: 0;
-  font-size: 12.5px;
-  line-height: 1.54;
+  font-size: 13.5px;
+  line-height: 1.55;
   color: #d6e1fa;
 }
 
@@ -1104,14 +1105,14 @@ body {
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 8px;
 }
 
 .info-facts-list li {
   position: relative;
   padding-left: 14px;
-  font-size: 12.5px;
-  line-height: 1.48;
+  font-size: 13.5px;
+  line-height: 1.52;
   color: #dce7ff;
 }
 
@@ -1405,6 +1406,10 @@ body {
 
   .info-panel.is-expanded {
     max-height: 68dvh;
+  }
+
+  .info-panel.is-expanded.is-details-open {
+    max-height: 76dvh;
   }
 
   .info-panel.is-details-open {

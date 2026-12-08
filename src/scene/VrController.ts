@@ -66,22 +66,25 @@ interface VrFlyTransition {
 }
 
 const PANEL_CANVAS_W = 1024;
-const PANEL_CANVAS_H = 712;
-const PANEL_ROW1_Y = 544;
-const PANEL_ROW2_Y = 616;
+const PANEL_CANVAS_BASE_H = 712;
+const PANEL_WORLD_W = 1.62;
+const PANEL_WORLD_BASE_H = PANEL_WORLD_W * (PANEL_CANVAS_BASE_H / PANEL_CANVAS_W);
 const PANEL_BUTTON_H = 56;
 
-const BUTTON_RECTS: PanelButtonRect[] = [
-  { action: 'details', x: 752, y: 34, w: 224, h: 52 },
-  { action: 'prev', x: 48, y: PANEL_ROW1_Y, w: 214, h: PANEL_BUTTON_H },
-  { action: 'pause', x: 282, y: PANEL_ROW1_Y, w: 222, h: PANEL_BUTTON_H },
-  { action: 'overview', x: 524, y: PANEL_ROW1_Y, w: 222, h: PANEL_BUTTON_H },
-  { action: 'next', x: 766, y: PANEL_ROW1_Y, w: 210, h: PANEL_BUTTON_H },
-  { action: 'tour', x: 48, y: PANEL_ROW2_Y, w: 214, h: PANEL_BUTTON_H },
-  { action: 'orbits', x: 282, y: PANEL_ROW2_Y, w: 222, h: PANEL_BUTTON_H },
-  { action: 'labels', x: 524, y: PANEL_ROW2_Y, w: 222, h: PANEL_BUTTON_H },
-  { action: 'help', x: 766, y: PANEL_ROW2_Y, w: 210, h: PANEL_BUTTON_H },
-];
+function buildPanelButtonRects(row1Y: number): PanelButtonRect[] {
+  const row2Y = row1Y + 72;
+  return [
+    { action: 'details', x: 752, y: 34, w: 224, h: 52 },
+    { action: 'prev', x: 48, y: row1Y, w: 214, h: PANEL_BUTTON_H },
+    { action: 'pause', x: 282, y: row1Y, w: 222, h: PANEL_BUTTON_H },
+    { action: 'overview', x: 524, y: row1Y, w: 222, h: PANEL_BUTTON_H },
+    { action: 'next', x: 766, y: row1Y, w: 210, h: PANEL_BUTTON_H },
+    { action: 'tour', x: 48, y: row2Y, w: 214, h: PANEL_BUTTON_H },
+    { action: 'orbits', x: 282, y: row2Y, w: 222, h: PANEL_BUTTON_H },
+    { action: 'labels', x: 524, y: row2Y, w: 222, h: PANEL_BUTTON_H },
+    { action: 'help', x: 766, y: row2Y, w: 210, h: PANEL_BUTTON_H },
+  ];
+}
 
 function wrapAnglePi(angle: number): number {
   let a = (angle + Math.PI) % (Math.PI * 2);
@@ -125,7 +128,7 @@ function wrapTextLines(
   ctx: CanvasRenderingContext2D,
   text: string,
   maxWidth: number,
-  maxLines: number,
+  maxLines = Number.POSITIVE_INFINITY,
 ): string[] {
   const words = text.split(' ');
   const lines: string[] = [];
@@ -163,8 +166,10 @@ export class VrController {
   private readonly labelsGroup = new THREE.Group();
 
   private readonly infoPanelCanvas = document.createElement('canvas');
-  private readonly infoPanelTex: THREE.CanvasTexture;
+  private infoPanelTex: THREE.CanvasTexture;
   private readonly infoPanelMesh: THREE.Mesh;
+  private currentPanelCanvasH = PANEL_CANVAS_BASE_H;
+  private activeButtonRects: PanelButtonRect[] = buildPanelButtonRects(544);
 
   private readonly helpPanelCanvas = document.createElement('canvas');
   private readonly helpPanelTex: THREE.CanvasTexture;
@@ -293,11 +298,11 @@ export class VrController {
 
     // 3. Setup Floating 3D Holographic Info Panel inside vrRig
     this.infoPanelCanvas.width = PANEL_CANVAS_W;
-    this.infoPanelCanvas.height = PANEL_CANVAS_H;
+    this.infoPanelCanvas.height = PANEL_CANVAS_BASE_H;
     this.infoPanelTex = new THREE.CanvasTexture(this.infoPanelCanvas);
     this.infoPanelTex.colorSpace = THREE.SRGBColorSpace;
 
-    const panelGeo = new THREE.PlaneGeometry(1.62, 1.13);
+    const panelGeo = new THREE.PlaneGeometry(PANEL_WORLD_W, PANEL_WORLD_BASE_H);
     const panelMat = new THREE.MeshBasicMaterial({
       map: this.infoPanelTex,
       transparent: true,
@@ -642,6 +647,24 @@ export class VrController {
     this.helpPanelTex.needsUpdate = true;
   }
 
+  private resizeInfoPanelCanvas(nextHeight: number): void {
+    const targetH = Math.max(PANEL_CANVAS_BASE_H, Math.ceil(nextHeight));
+    if (targetH === this.currentPanelCanvasH) return;
+
+    this.currentPanelCanvasH = targetH;
+    this.infoPanelCanvas.height = targetH;
+
+    this.infoPanelTex.dispose();
+    this.infoPanelTex = new THREE.CanvasTexture(this.infoPanelCanvas);
+    this.infoPanelTex.colorSpace = THREE.SRGBColorSpace;
+
+    const mat = this.infoPanelMesh.material as THREE.MeshBasicMaterial;
+    mat.map = this.infoPanelTex;
+    mat.needsUpdate = true;
+
+    this.infoPanelMesh.scale.set(1, targetH / PANEL_CANVAS_BASE_H, 1);
+  }
+
   private redrawInfoPanel(): void {
     const body = this.currentPanelBody;
     if (!body) return;
@@ -649,10 +672,60 @@ export class VrController {
     if (!ctx) return;
 
     const locale = getLocale();
-    ctx.clearRect(0, 0, PANEL_CANVAS_W, PANEL_CANVAS_H);
+    let canvasH = PANEL_CANVAS_BASE_H;
+    let measuredCards: Array<{ title: string; lines: string[]; y: number; h: number }> = [];
+    let measuredFacts: { title: string; groups: string[][]; y: number; h: number } | null = null;
+
+    if (this.vrDetailsMode) {
+      const details = getBodyDetails(body.id);
+      const innerMaxW = PANEL_CANVAS_W - 128;
+      ctx.font = '400 21px Inter, Segoe UI, system-ui, sans-serif';
+
+      const sections = [
+        { title: t('detailOverviewTitle', locale), text: pickText(details.overview, locale) },
+        { title: t('detailAtmosphereTitle', locale), text: pickText(details.atmosphere, locale) },
+        { title: t('detailStructureTitle', locale), text: pickText(details.structure, locale) },
+        { title: t('detailExplorationTitle', locale), text: pickText(details.exploration, locale) },
+      ];
+
+      let cursorY = 142;
+      measuredCards = sections.map((sec) => {
+        const lines = wrapTextLines(ctx, sec.text, innerMaxW);
+        const h = 42 + lines.length * 28 + 14;
+        const card = { title: sec.title, lines, y: cursorY, h };
+        cursorY += h + 12;
+        return card;
+      });
+
+      const factGroups = details.facts.map((factItem) =>
+        wrapTextLines(ctx, `• ${pickText(factItem, locale)}`, innerMaxW),
+      );
+      const totalFactLines = factGroups.reduce((sum, g) => sum + g.length, 0);
+      const interFactGaps = Math.max(0, factGroups.length - 1) * 6;
+      const factsH = 42 + totalFactLines * 27 + interFactGaps + 14;
+      measuredFacts = {
+        title: t('detailFactsTitle', locale),
+        groups: factGroups,
+        y: cursorY,
+        h: factsH,
+      };
+      cursorY += factsH;
+
+      const row1Y = cursorY + 18;
+      canvasH = row1Y + 72 + PANEL_BUTTON_H + 34;
+      this.activeButtonRects = buildPanelButtonRects(row1Y);
+      this.resizeInfoPanelCanvas(canvasH);
+    } else {
+      this.activeButtonRects = buildPanelButtonRects(544);
+      this.resizeInfoPanelCanvas(PANEL_CANVAS_BASE_H);
+    }
+
+    ctx.clearRect(0, 0, PANEL_CANVAS_W, canvasH);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
 
     // Glass card background
-    drawRoundedRect(ctx, 8, 8, PANEL_CANVAS_W - 16, PANEL_CANVAS_H - 16, 32);
+    drawRoundedRect(ctx, 8, 8, PANEL_CANVAS_W - 16, canvasH - 16, 32);
     ctx.fillStyle = 'rgba(8, 14, 32, 0.92)';
     ctx.fill();
     ctx.strokeStyle = 'rgba(145, 178, 255, 0.34)';
@@ -667,7 +740,6 @@ export class VrController {
 
     ctx.font = '700 20px Inter, Segoe UI, system-ui, sans-serif';
     ctx.fillStyle = body.accentColor;
-    ctx.textBaseline = 'middle';
     ctx.fillText(pickText(body.type, locale).toUpperCase(), 84, 58);
 
     // Name
@@ -675,89 +747,44 @@ export class VrController {
     ctx.fillStyle = '#f2f6ff';
     ctx.fillText(pickText(body.name, locale), 48, 108, 680);
 
-    if (this.vrDetailsMode) {
-      const details = getBodyDetails(body.id);
-
-      // Detailed Overview box
-      drawRoundedRect(ctx, 48, 142, PANEL_CANVAS_W - 96, 104, 14);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(145, 178, 255, 0.16)';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-
-      ctx.font = '700 14px Inter, Segoe UI, system-ui, sans-serif';
-      ctx.fillStyle = body.accentColor;
-      ctx.fillText(t('detailOverviewTitle', locale).toUpperCase(), 64, 160);
-
-      ctx.font = '400 17.5px Inter, Segoe UI, system-ui, sans-serif';
-      ctx.fillStyle = '#d6e2fc';
-      const ovLines = wrapTextLines(ctx, pickText(details.overview, locale), PANEL_CANVAS_W - 128, 3);
-      ovLines.forEach((line, idx) => {
-        ctx.fillText(line, 64, 184 + idx * 22);
-      });
-
-      // Atmosphere & Internal Structure side by side
-      const midCards = [
-        { title: t('detailAtmosphereTitle', locale), text: pickText(details.atmosphere, locale) },
-        { title: t('detailStructureTitle', locale), text: pickText(details.structure, locale) },
-      ];
-      const halfW = 454;
-      midCards.forEach((card, cIdx) => {
-        const cx = 48 + cIdx * (halfW + 20);
-        const cy = 254;
-        drawRoundedRect(ctx, cx, cy, halfW, 116, 14);
+    if (this.vrDetailsMode && measuredFacts) {
+      for (const card of measuredCards) {
+        drawRoundedRect(ctx, 48, card.y, PANEL_CANVAS_W - 96, card.h, 16);
         ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
         ctx.fill();
         ctx.strokeStyle = 'rgba(145, 178, 255, 0.16)';
         ctx.lineWidth = 1.5;
         ctx.stroke();
 
-        ctx.font = '700 13.5px Inter, Segoe UI, system-ui, sans-serif';
+        ctx.font = '700 16px Inter, Segoe UI, system-ui, sans-serif';
         ctx.fillStyle = body.accentColor;
-        ctx.fillText(card.title.toUpperCase(), cx + 16, cy + 18, halfW - 32);
+        ctx.fillText(card.title.toUpperCase(), 64, card.y + 22);
 
-        ctx.font = '400 16px Inter, Segoe UI, system-ui, sans-serif';
-        ctx.fillStyle = '#d4e0fa';
-        const lines = wrapTextLines(ctx, card.text, halfW - 32, 4);
-        lines.forEach((line, lIdx) => {
-          ctx.fillText(line, cx + 16, cy + 40 + lIdx * 20);
+        ctx.font = '400 21px Inter, Segoe UI, system-ui, sans-serif';
+        ctx.fillStyle = '#d6e2fc';
+        card.lines.forEach((line, idx) => {
+          ctx.fillText(line, 64, card.y + 50 + idx * 28);
         });
-      });
+      }
 
-      // Exploration Missions
-      drawRoundedRect(ctx, 48, 378, PANEL_CANVAS_W - 96, 64, 14);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(145, 178, 255, 0.16)';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-
-      ctx.font = '700 13.5px Inter, Segoe UI, system-ui, sans-serif';
-      ctx.fillStyle = body.accentColor;
-      ctx.fillText(t('detailExplorationTitle', locale).toUpperCase(), 64, 395);
-
-      ctx.font = '400 15.5px Inter, Segoe UI, system-ui, sans-serif';
-      ctx.fillStyle = '#d6e2fc';
-      const expLines = wrapTextLines(ctx, pickText(details.exploration, locale), PANEL_CANVAS_W - 128, 2);
-      expLines.forEach((line, idx) => {
-        ctx.fillText(line, 64, 415 + idx * 18);
-      });
-
-      // Extra Fascinating Facts
-      drawRoundedRect(ctx, 48, 450, PANEL_CANVAS_W - 96, 84, 14);
+      drawRoundedRect(ctx, 48, measuredFacts.y, PANEL_CANVAS_W - 96, measuredFacts.h, 16);
       ctx.fillStyle = 'rgba(122, 167, 255, 0.1)';
       ctx.fill();
 
-      ctx.font = '700 13.5px Inter, Segoe UI, system-ui, sans-serif';
+      ctx.font = '700 16px Inter, Segoe UI, system-ui, sans-serif';
       ctx.fillStyle = body.accentColor;
-      ctx.fillText(t('detailFactsTitle', locale).toUpperCase(), 64, 466);
+      ctx.fillText(measuredFacts.title.toUpperCase(), 64, measuredFacts.y + 22);
 
-      ctx.font = '400 15px Inter, Segoe UI, system-ui, sans-serif';
+      ctx.font = '400 21px Inter, Segoe UI, system-ui, sans-serif';
       ctx.fillStyle = '#e0ebff';
-      details.facts.slice(0, 3).forEach((factItem, idx) => {
-        ctx.fillText(`• ${pickText(factItem, locale)}`, 64, 486 + idx * 19, PANEL_CANVAS_W - 128);
-      });
+      let lineY = measuredFacts.y + 50;
+      for (const group of measuredFacts.groups) {
+        for (const line of group) {
+          ctx.fillText(line, 64, lineY);
+          lineY += 27;
+        }
+        lineY += 6;
+      }
     } else {
       // Description
       ctx.font = '400 22px Inter, Segoe UI, system-ui, sans-serif';
@@ -844,7 +871,7 @@ export class VrController {
       help: this.helpPanelMesh.visible,
     };
 
-    for (const rect of BUTTON_RECTS) {
+    for (const rect of this.activeButtonRects) {
       const hovered = this.hoveredButton === rect.action;
       const active = Boolean(activeButtons[rect.action]);
       drawRoundedRect(ctx, rect.x, rect.y, rect.w, rect.h, 16);
@@ -876,8 +903,8 @@ export class VrController {
 
   private getButtonAtUv(uv: THREE.Vector2): PanelButtonRect['action'] | null {
     const px = uv.x * PANEL_CANVAS_W;
-    const py = (1 - uv.y) * PANEL_CANVAS_H;
-    for (const rect of BUTTON_RECTS) {
+    const py = (1 - uv.y) * this.currentPanelCanvasH;
+    for (const rect of this.activeButtonRects) {
       if (px >= rect.x && px <= rect.x + rect.w && py >= rect.y && py <= rect.y + rect.h) {
         return rect.action;
       }
