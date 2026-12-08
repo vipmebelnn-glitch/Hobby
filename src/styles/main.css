@@ -245,6 +245,18 @@ body {
   color: #cddcff;
 }
 
+.vr-btn {
+  border-color: rgba(110, 220, 255, 0.45);
+  color: #cff2ff;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.vr-btn:hover {
+  border-color: rgba(140, 232, 255, 0.8);
+  background: rgba(24, 62, 102, 0.72);
+}
+
 /* Sound Control */
 .sound-control {
   display: inline-flex;

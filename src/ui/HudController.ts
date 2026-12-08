@@ -23,6 +23,7 @@ export interface HudCallbacks {
   onDateChange: (date: Date) => void;
   onSelectBody: (id: CelestialBodyId) => void;
   onToggleQuality: () => TextureQuality;
+  onToggleVr: () => Promise<boolean>;
   onLocaleChanged: () => void;
 }
 
@@ -86,6 +87,7 @@ export class HudController {
   private readonly labelLabelsEl = document.getElementById('label-labels')!;
   private readonly overviewBtn = document.getElementById('btn-overview') as HTMLButtonElement;
   private readonly labelOverviewEl = document.getElementById('label-overview')!;
+  private readonly vrBtn = document.getElementById('btn-vr') as HTMLButtonElement;
   private readonly qualityBtn = document.getElementById('btn-quality') as HTMLButtonElement;
   private readonly langBtn = document.getElementById('btn-lang') as HTMLButtonElement;
 
@@ -268,6 +270,15 @@ export class HudController {
       });
     }
 
+    this.vrBtn.addEventListener('click', async () => {
+      try {
+        const active = await this.callbacks.onToggleVr();
+        this.setVrActive(active);
+      } catch {
+        // Ignore cancelled or unsupported WebXR session requests
+      }
+    });
+
     this.qualityBtn.addEventListener('click', () => {
       const nextQuality = this.callbacks.onToggleQuality();
       this.setQualityUI(nextQuality);
@@ -424,6 +435,16 @@ export class HudController {
     this.tourProgressFillEl.style.width = `${Math.round(progress0to1 * 100)}%`;
   }
 
+  setVrSupported(supported: boolean): void {
+    this.vrBtn.classList.toggle('is-hidden', !supported);
+  }
+
+  setVrActive(active: boolean): void {
+    this.vrBtn.classList.toggle('is-active', active);
+    this.vrBtn.setAttribute('aria-pressed', String(active));
+    this.vrBtn.title = active ? t('vrExit') : t('vrEnter');
+  }
+
   setQualityUI(quality: TextureQuality): void {
     this.qualityBtn.textContent = quality.toUpperCase();
     this.qualityBtn.classList.toggle('is-active', quality === '4k');
@@ -488,6 +509,9 @@ export class HudController {
     this.labelsBtn.title = `${t('labels', locale)} (L)`;
     this.labelOverviewEl.textContent = t('overview', locale);
     this.overviewBtn.title = `${t('overview', locale)} (Esc)`;
+    this.vrBtn.title = this.vrBtn.classList.contains('is-active')
+      ? t('vrExit', locale)
+      : t('vrEnter', locale);
     this.qualityBtn.title = t('qualityTooltip', locale);
     this.langBtn.textContent = t('langSwitch', locale);
     this.langBtn.title = t('langTooltip', locale);

@@ -8,6 +8,7 @@ import {
 } from './data/solarSystemData';
 import { getLocale, t, type Locale } from './i18n/translations';
 import { SolarScene } from './scene/SolarScene';
+import { checkVrSupported } from './scene/VrController';
 import { HudController } from './ui/HudController';
 import { InfoPanel } from './ui/InfoPanel';
 import { LabelsOverlay } from './ui/LabelsOverlay';
@@ -33,6 +34,7 @@ interface SolarAppDebugApi {
     orbitsVisible: boolean;
     labelsVisible: boolean;
     tourActive: boolean;
+    inVr: boolean;
     simDateIso: string;
     textureQuality: TextureQuality;
     locale: Locale;
@@ -130,6 +132,7 @@ function bootstrap(): void {
   const hud = new HudController({
     onTogglePause: () => {
       paused = !paused;
+      activeScene.syncVrPauseState(paused);
       return paused;
     },
     onSpeedChange: (speed) => {
@@ -185,14 +188,33 @@ function bootstrap(): void {
       }
       return next;
     },
+    onToggleVr: async () => {
+      audioInteracted = true;
+      cleanupAutoStart?.();
+      if (!ambient.isPlaying()) {
+        void ambient.tryAutoStart().then((ok) => {
+          if (ok) hud.setSoundUI(true);
+        });
+      }
+      return activeScene.toggleVr();
+    },
     onLocaleChanged: () => {
       labels.updateLocale();
       infoPanel.updateLocale();
+      activeScene.updateVrLocale();
     },
   });
 
   const activeScene = new SolarScene(canvasContainer, {
     initialQuality,
+    onVrTogglePause: () => {
+      paused = !paused;
+      hud.setPausedUI(paused);
+      return paused;
+    },
+    onVrSessionChange: (inVr) => {
+      hud.setVrActive(inVr);
+    },
     onSelectBody: (body) => {
       if (body) {
         infoPanel.show(body);
@@ -224,6 +246,9 @@ function bootstrap(): void {
 
   hud.setSimDateUI(activeScene.getSimulationDate());
   hud.setQualityUI(activeScene.getTextureQuality());
+  void checkVrSupported().then((supported) => {
+    hud.setVrSupported(supported);
+  });
 
   // Enable cosmic ambient by default; if browser blocks autoplay, unlock on first user gesture
   const attachAutoStartUnlock = (): void => {
@@ -270,6 +295,7 @@ function bootstrap(): void {
       orbitsVisible: activeScene.getOrbitsVisible(),
       labelsVisible: labels.isVisible(),
       tourActive: tour.isActive(),
+      inVr: activeScene.isInVr(),
       simDateIso: activeScene.getSimulationDate().toISOString().slice(0, 10),
       textureQuality: activeScene.getTextureQuality(),
       locale: getLocale(),
@@ -292,14 +318,12 @@ function bootstrap(): void {
 
   let lastTime = performance.now();
   let smoothedDt = 0;
-  let rafId = 0;
 
   const animate = (now: number): void => {
-    rafId = window.requestAnimationFrame(animate);
     const rawDt = (now - lastTime) / 1000;
     lastTime = now;
 
-    if (document.hidden) {
+    if (document.hidden && !activeScene.isInVr()) {
       activeScene.update(0, simSpeed, paused);
       labels.updatePositions(activeScene.getProjectedBodies());
       return;
@@ -310,7 +334,9 @@ function bootstrap(): void {
 
     tour.update(smoothedDt);
     activeScene.update(smoothedDt, simSpeed, paused);
-    labels.updatePositions(activeScene.getProjectedBodies());
+    if (!activeScene.isInVr()) {
+      labels.updatePositions(activeScene.getProjectedBodies());
+    }
   };
 
   document.addEventListener('visibilitychange', () => {
@@ -321,7 +347,7 @@ function bootstrap(): void {
   });
 
   window.addEventListener('beforeunload', () => {
-    window.cancelAnimationFrame(rafId);
+    activeScene.stopLoop();
     cleanupAutoStart?.();
     tour.stop();
     hud.dispose();
@@ -329,7 +355,7 @@ function bootstrap(): void {
     activeScene.dispose();
   });
 
-  rafId = window.requestAnimationFrame(animate);
+  activeScene.startLoop(animate);
 }
 
 bootstrap();

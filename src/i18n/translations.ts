@@ -45,6 +45,8 @@ const UI_STRINGS = {
   langSwitch: { ru: 'EN', en: 'RU' },
   langTooltip: { ru: 'Switch to English', en: 'Переключить на русский' },
   qualityTooltip: { ru: 'Качество текстур (4K / 2K)', en: 'Texture quality (4K / 2K)' },
+  vrEnter: { ru: 'Войти в VR (Quest / WebXR)', en: 'Enter VR (Quest / WebXR)' },
+  vrExit: { ru: 'Выйти из VR', en: 'Exit VR' },
   close: { ru: 'Закрыть', en: 'Close' },
   prevBody: { ru: 'Назад', en: 'Prev' },
   nextBody: { ru: 'Далее', en: 'Next' },

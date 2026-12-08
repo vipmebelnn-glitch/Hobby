@@ -21,6 +21,7 @@ import {
 import { createSkyboxAndStars, type SkyboxHandle } from './SkyboxAndStars';
 import { createSunSystem, type SunHandle } from './SunSystem';
 import { TextureLoaderSafe } from './TextureLoaderSafe';
+import { VrController, type VrBodyTarget } from './VrController';
 
 const BASE_SIM_TIME_SCALE = 0.25;
 const TWO_PI = Math.PI * 2;
@@ -38,6 +39,8 @@ export interface SolarSceneCallbacks {
   onSelectBody: (body: CelestialBodyData | null) => void;
   onLoadProgress?: (loaded: number, total: number) => void;
   onDateTick?: (date: Date) => void;
+  onVrTogglePause?: () => boolean;
+  onVrSessionChange?: (inVr: boolean) => void;
   initialQuality?: TextureQuality;
 }
 
@@ -46,8 +49,10 @@ export class SolarScene {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene: THREE.Scene;
   private readonly camera: THREE.PerspectiveCamera;
+  private readonly vrRig: THREE.Group;
   private readonly controls: OrbitControls;
   private readonly cameraController: CameraController;
+  private readonly vrController: VrController;
   private readonly textureLoader: TextureLoaderSafe;
 
   private readonly skybox: SkyboxHandle;
@@ -102,12 +107,17 @@ export class SolarScene {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.xr.enabled = true;
+    this.renderer.xr.setFoveation(0.5);
     container.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#03050c');
 
     this.camera = new THREE.PerspectiveCamera(48, width / height, 0.1, 2200);
+    this.vrRig = new THREE.Group();
+    this.vrRig.add(this.camera);
+    this.scene.add(this.vrRig);
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
@@ -173,6 +183,45 @@ export class SolarScene {
 
     // 5. Set real J2000 ephemeris angles for today without firing UI callbacks during construction
     this.setSimulationDate(new Date(), false);
+
+    // 6. Initialize WebXR VR controller & 3D holographic panel
+    this.vrController = new VrController(
+      this.renderer,
+      this.scene,
+      this.vrRig,
+      this.pickTargets,
+      {
+        onSelectBody: (id) => this.selectBody(id),
+        onTogglePause: () => this.callbacks.onVrTogglePause?.() ?? false,
+        onSessionChange: (inVr) => {
+          this.controls.enabled = !inVr;
+          this.callbacks.onVrSessionChange?.(inVr);
+        },
+        getBodyTarget: (id): VrBodyTarget | null => {
+          if (id === 'sun') {
+            return {
+              data: this.sunData,
+              getWorldPosition: (out) => out.set(0, 0, 0),
+            };
+          }
+          const inst = this.planets.get(id);
+          if (!inst) return null;
+          return {
+            data: inst.data,
+            getWorldPosition: (out) => inst.positionGroup.getWorldPosition(out),
+          };
+        },
+        getCameraResetState: () => ({
+          pos: this.camera.position.clone(),
+          target: this.controls.target.clone(),
+        }),
+        restoreDesktopCamera: (pos, target) => {
+          this.camera.position.copy(pos);
+          this.controls.target.copy(target);
+          this.controls.update();
+        },
+      },
+    );
 
     this.bindEvents();
   }
@@ -257,9 +306,15 @@ export class SolarScene {
   }
 
   selectBody(id: CelestialBodyId | null): void {
+    const inVr = this.vrController.isPresenting();
+
     if (id === null) {
       this.selectedId = null;
-      this.cameraController.resetOverview();
+      if (inVr) {
+        this.vrController.focusBodyInVr(null);
+      } else {
+        this.cameraController.resetOverview();
+      }
       this.refreshOrbitHighlights();
       this.callbacks.onSelectBody(null);
       return;
@@ -269,11 +324,15 @@ export class SolarScene {
     this.refreshOrbitHighlights();
 
     if (id === 'sun') {
-      const target: FocusTarget = {
-        data: this.sunData,
-        getWorldPosition: (out) => out.set(0, 0, 0),
-      };
-      this.cameraController.focusOn(target);
+      if (inVr) {
+        this.vrController.focusBodyInVr('sun');
+      } else {
+        const target: FocusTarget = {
+          data: this.sunData,
+          getWorldPosition: (out) => out.set(0, 0, 0),
+        };
+        this.cameraController.focusOn(target);
+      }
       this.callbacks.onSelectBody(this.sunData);
       return;
     }
@@ -281,11 +340,15 @@ export class SolarScene {
     const inst = this.planets.get(id);
     if (!inst) return;
 
-    const target: FocusTarget = {
-      data: inst.data,
-      getWorldPosition: (out) => inst.positionGroup.getWorldPosition(out),
-    };
-    this.cameraController.focusOn(target);
+    if (inVr) {
+      this.vrController.focusBodyInVr(id);
+    } else {
+      const target: FocusTarget = {
+        data: inst.data,
+        getWorldPosition: (out) => inst.positionGroup.getWorldPosition(out),
+      };
+      this.cameraController.focusOn(target);
+    }
     this.callbacks.onSelectBody(inst.data);
   }
 
@@ -406,8 +469,36 @@ export class SolarScene {
       inst.positionGroup.getWorldPosition(inst.worldPos);
     }
 
-    this.cameraController.update(deltaTime);
+    if (this.vrController.isPresenting()) {
+      this.vrController.update(deltaTime, paused);
+    } else {
+      this.cameraController.update(deltaTime);
+    }
     this.renderer.render(this.scene, this.camera);
+  }
+
+  startLoop(callback: (now: number) => void): void {
+    this.renderer.setAnimationLoop(callback);
+  }
+
+  stopLoop(): void {
+    this.renderer.setAnimationLoop(null);
+  }
+
+  isInVr(): boolean {
+    return this.vrController.isPresenting();
+  }
+
+  async toggleVr(): Promise<boolean> {
+    return this.vrController.toggleSession();
+  }
+
+  updateVrLocale(): void {
+    this.vrController.updateLocale();
+  }
+
+  syncVrPauseState(paused: boolean): void {
+    this.vrController.setPausedState(paused);
   }
 
   getProjectedBodies(): ProjectedBodyScreenPos[] {
@@ -461,6 +552,7 @@ export class SolarScene {
   }
 
   resize = (): void => {
+    if (this.renderer.xr.isPresenting) return;
     const width = this.container.clientWidth || window.innerWidth;
     const height = this.container.clientHeight || window.innerHeight;
     if (width === 0 || height === 0) return;
@@ -481,6 +573,8 @@ export class SolarScene {
     dom.removeEventListener('pointercancel', this.onPointerCancel);
     window.removeEventListener('resize', this.resize);
 
+    this.stopLoop();
+    this.vrController.dispose();
     this.controls.dispose();
     this.skybox.dispose();
     this.sun.dispose();
