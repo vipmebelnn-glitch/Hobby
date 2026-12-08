@@ -5,6 +5,7 @@ import {
   PRIMARY_STRIP_IDS,
   type CelestialBodyData,
   type CelestialBodyId,
+  type TextureQuality,
 } from '../data/solarSystemData';
 import { getLocale, pickText, t, toggleLocale } from '../i18n/translations';
 
@@ -21,6 +22,7 @@ export interface HudCallbacks {
   onLoadCustomAudio: (file: File) => Promise<string>;
   onDateChange: (date: Date) => void;
   onSelectBody: (id: CelestialBodyId) => void;
+  onToggleQuality: () => TextureQuality;
   onLocaleChanged: () => void;
 }
 
@@ -84,6 +86,7 @@ export class HudController {
   private readonly labelLabelsEl = document.getElementById('label-labels')!;
   private readonly overviewBtn = document.getElementById('btn-overview') as HTMLButtonElement;
   private readonly labelOverviewEl = document.getElementById('label-overview')!;
+  private readonly qualityBtn = document.getElementById('btn-quality') as HTMLButtonElement;
   private readonly langBtn = document.getElementById('btn-lang') as HTMLButtonElement;
 
   private readonly hintPillEl = document.getElementById('hint-pill')!;
@@ -265,6 +268,11 @@ export class HudController {
       });
     }
 
+    this.qualityBtn.addEventListener('click', () => {
+      const nextQuality = this.callbacks.onToggleQuality();
+      this.setQualityUI(nextQuality);
+    });
+
     this.langBtn.addEventListener('click', () => {
       toggleLocale();
       this.updateLocale();
@@ -416,6 +424,12 @@ export class HudController {
     this.tourProgressFillEl.style.width = `${Math.round(progress0to1 * 100)}%`;
   }
 
+  setQualityUI(quality: TextureQuality): void {
+    this.qualityBtn.textContent = quality.toUpperCase();
+    this.qualityBtn.classList.toggle('is-active', quality === '4k');
+    this.qualityBtn.setAttribute('aria-pressed', String(quality === '4k'));
+  }
+
   setSoundUI(playing: boolean): void {
     this.soundPlaying = playing;
     this.soundWrapEl.classList.toggle('is-playing', playing);
@@ -474,6 +488,7 @@ export class HudController {
     this.labelsBtn.title = `${t('labels', locale)} (L)`;
     this.labelOverviewEl.textContent = t('overview', locale);
     this.overviewBtn.title = `${t('overview', locale)} (Esc)`;
+    this.qualityBtn.title = t('qualityTooltip', locale);
     this.langBtn.textContent = t('langSwitch', locale);
     this.langBtn.title = t('langTooltip', locale);
     this.labelSpeedEl.textContent = t('speed', locale);

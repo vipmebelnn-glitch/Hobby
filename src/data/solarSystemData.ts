@@ -19,11 +19,29 @@ export type CelestialBodyId =
   | 'pluto';
 
 export type ProceduralBodyKind = 'io' | 'europa' | 'ganymede' | 'callisto' | 'titan' | 'pluto';
+export type TextureQuality = '4k' | '2k';
+
+export const MILKY_WAY_TEXTURES: Record<TextureQuality, string> = {
+  '2k': 'textures/2k_stars_milky_way.jpg',
+  '4k': 'textures/hd/4k_stars_milky_way.jpg',
+};
+
+export function resolveTexturePath(
+  standardPath: string,
+  hdPath: string | undefined,
+  quality: TextureQuality,
+): string {
+  if (quality === '4k' && hdPath) {
+    return hdPath;
+  }
+  return standardPath;
+}
 
 export interface RingConfig {
   innerRadius: number;
   outerRadius: number;
   texture?: string;
+  hdTexture?: string;
   color?: string;
   opacity: number;
 }
@@ -54,10 +72,16 @@ export interface CelestialBodyData {
   accentColor: string;
   fallbackColor: string;
   texture: string;
+  hdTexture?: string;
   proceduralKind?: ProceduralBodyKind;
   nightTexture?: string;
+  hdNightTexture?: string;
   cloudsTexture?: string;
+  hdCloudsTexture?: string;
   atmosphereTexture?: string;
+  hdAtmosphereTexture?: string;
+  normalTexture?: string;
+  specularTexture?: string;
   atmosphereColor?: string;
   ring?: RingConfig;
 }
@@ -114,6 +138,7 @@ export const SOLAR_SYSTEM_BODIES: CelestialBodyData[] = [
     accentColor: '#ffb347',
     fallbackColor: '#ff9d2e',
     texture: 'textures/2k_sun.jpg',
+    hdTexture: 'textures/hd/4k_sun.jpg',
   },
   {
     id: 'mercury',
@@ -145,6 +170,7 @@ export const SOLAR_SYSTEM_BODIES: CelestialBodyData[] = [
     accentColor: '#b5ada3',
     fallbackColor: '#9c948b',
     texture: 'textures/2k_mercury.jpg',
+    hdTexture: 'textures/hd/4k_mercury.jpg',
   },
   {
     id: 'venus',
@@ -176,7 +202,9 @@ export const SOLAR_SYSTEM_BODIES: CelestialBodyData[] = [
     accentColor: '#e6c18a',
     fallbackColor: '#d9b37c',
     texture: 'textures/2k_venus_surface.jpg',
+    hdTexture: 'textures/hd/4k_venus_surface.jpg',
     atmosphereTexture: 'textures/2k_venus_atmosphere.jpg',
+    hdAtmosphereTexture: 'textures/hd/4k_venus_atmosphere.jpg',
     atmosphereColor: '#f3cf96',
   },
   {
@@ -209,8 +237,13 @@ export const SOLAR_SYSTEM_BODIES: CelestialBodyData[] = [
     accentColor: '#58a6ff',
     fallbackColor: '#2d68b8',
     texture: 'textures/2k_earth_daymap.jpg',
+    hdTexture: 'textures/hd/4k_earth_daymap.jpg',
     nightTexture: 'textures/2k_earth_nightmap.jpg',
+    hdNightTexture: 'textures/hd/4k_earth_nightmap.jpg',
     cloudsTexture: 'textures/2k_earth_clouds.jpg',
+    hdCloudsTexture: 'textures/hd/4k_earth_clouds.jpg',
+    normalTexture: 'textures/hd/2k_earth_normal_map.jpg',
+    specularTexture: 'textures/hd/2k_earth_specular_map.jpg',
     atmosphereColor: '#4da6ff',
   },
   {
@@ -244,6 +277,7 @@ export const SOLAR_SYSTEM_BODIES: CelestialBodyData[] = [
     accentColor: '#cfd3d8',
     fallbackColor: '#9ea3aa',
     texture: 'textures/2k_moon.jpg',
+    hdTexture: 'textures/hd/4k_moon.jpg',
   },
   {
     id: 'mars',
@@ -275,6 +309,7 @@ export const SOLAR_SYSTEM_BODIES: CelestialBodyData[] = [
     accentColor: '#e07a5f',
     fallbackColor: '#c26148',
     texture: 'textures/2k_mars.jpg',
+    hdTexture: 'textures/hd/4k_mars.jpg',
     atmosphereColor: '#d97b54',
   },
   {
@@ -307,6 +342,7 @@ export const SOLAR_SYSTEM_BODIES: CelestialBodyData[] = [
     accentColor: '#d9a97c',
     fallbackColor: '#c49368',
     texture: 'textures/2k_jupiter.jpg',
+    hdTexture: 'textures/hd/4k_jupiter.jpg',
   },
   {
     id: 'io',
@@ -470,10 +506,12 @@ export const SOLAR_SYSTEM_BODIES: CelestialBodyData[] = [
     accentColor: '#e5cc99',
     fallbackColor: '#d6bc87',
     texture: 'textures/2k_saturn.jpg',
+    hdTexture: 'textures/hd/4k_saturn.jpg',
     ring: {
       innerRadius: 4.4,
       outerRadius: 8.6,
       texture: 'textures/2k_saturn_ring_alpha.png',
+      hdTexture: 'textures/hd/4k_saturn_ring_alpha.png',
       opacity: 0.94,
     },
   },

@@ -44,6 +44,7 @@ const UI_STRINGS = {
   },
   langSwitch: { ru: 'EN', en: 'RU' },
   langTooltip: { ru: 'Switch to English', en: 'Переключить на русский' },
+  qualityTooltip: { ru: 'Качество текстур (4K / 2K)', en: 'Texture quality (4K / 2K)' },
   close: { ru: 'Закрыть', en: 'Close' },
   prevBody: { ru: 'Назад', en: 'Prev' },
   nextBody: { ru: 'Далее', en: 'Next' },

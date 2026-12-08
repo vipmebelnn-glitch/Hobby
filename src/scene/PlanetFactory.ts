@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import {
   ASTEROID_BELT,
+  resolveTexturePath,
   type CelestialBodyData,
   type CelestialBodyId,
   type RingConfig,
+  type TextureQuality,
 } from '../data/solarSystemData';
 import { createProceduralBodyTexture } from './ProceduralTextures';
 import type { TextureLoaderSafe } from './TextureLoaderSafe';
@@ -32,12 +34,25 @@ const EARTH_VERTEX_SHADER = /* glsl */ `
   varying vec2 vUv;
   varying vec3 vWorldPos;
   varying vec3 vWorldNormal;
+  varying vec3 vWorldTangent;
+  varying vec3 vWorldBitangent;
 
   void main() {
     vUv = uv;
     vec4 worldPos = modelMatrix * vec4(position, 1.0);
     vWorldPos = worldPos.xyz;
-    vWorldNormal = normalize(mat3(modelMatrix) * normal);
+
+    vec3 objN = normalize(normal);
+    vec3 rawT = vec3(objN.z, 0.0, -objN.x);
+    float lenT = length(rawT);
+    vec3 objT = lenT > 0.0001 ? rawT / lenT : vec3(1.0, 0.0, 0.0);
+    vec3 objB = normalize(cross(objN, objT));
+
+    mat3 worldMat = mat3(modelMatrix);
+    vWorldNormal = normalize(worldMat * objN);
+    vWorldTangent = normalize(worldMat * objT);
+    vWorldBitangent = normalize(worldMat * objB);
+
     gl_Position = projectionMatrix * viewMatrix * worldPos;
   }
 `;
@@ -45,31 +60,43 @@ const EARTH_VERTEX_SHADER = /* glsl */ `
 const EARTH_FRAGMENT_SHADER = /* glsl */ `
   uniform sampler2D uDayMap;
   uniform sampler2D uNightMap;
+  uniform sampler2D uNormalMap;
+  uniform sampler2D uSpecularMap;
   uniform vec3 uSunPos;
 
   varying vec2 vUv;
   varying vec3 vWorldPos;
   varying vec3 vWorldNormal;
+  varying vec3 vWorldTangent;
+  varying vec3 vWorldBitangent;
 
   void main() {
     vec3 N = normalize(vWorldNormal);
+    vec3 T = normalize(vWorldTangent);
+    vec3 B = normalize(vWorldBitangent);
     vec3 L = normalize(uSunPos - vWorldPos);
     vec3 V = normalize(cameraPosition - vWorldPos);
 
+    vec3 mapN = texture2D(uNormalMap, vUv).rgb * 2.0 - 1.0;
+    mapN.xy *= 0.65;
+    vec3 bumpedN = normalize(T * mapN.x + B * mapN.y + N * max(mapN.z, 0.001));
+
     float ndotl = dot(N, L);
+    float bumpedNdotL = dot(bumpedN, L);
     float dayFactor = smoothstep(-0.18, 0.24, ndotl);
 
     vec3 dayColor = texture2D(uDayMap, vUv).rgb;
     vec3 nightLights = texture2D(uNightMap, vUv).rgb;
+    float oceanMask = texture2D(uSpecularMap, vUv).r;
 
-    // Diffuse lighting on day hemisphere
-    float diffuse = max(ndotl, 0.0) * 1.15 + 0.14;
+    // Diffuse lighting with mountain relief on day hemisphere
+    float diffuse = max(bumpedNdotL, 0.0) * 1.16 + 0.13;
     vec3 litDay = dayColor * diffuse;
 
-    // Subtle ocean specular glint on day side
+    // Specular sun glint restricted to oceans & seas via specular map
     vec3 H = normalize(L + V);
-    float spec = pow(max(dot(N, H), 0.0), 36.0) * 0.22 * smoothstep(0.0, 0.35, ndotl);
-    litDay += vec3(0.75, 0.88, 1.0) * spec;
+    float spec = pow(max(dot(bumpedN, H), 0.0), 42.0) * 0.34 * oceanMask * smoothstep(0.0, 0.35, ndotl);
+    litDay += vec3(0.78, 0.9, 1.0) * spec;
 
     // Warm city lights on the night hemisphere + gentle ambient earthshine
     vec3 litNight = dayColor * 0.07 + nightLights * vec3(1.15, 0.96, 0.72) * 1.15;
@@ -188,10 +215,17 @@ function createAtmosphereMesh(radius: number, colorHex: string, intensity = 0.65
   return new THREE.Mesh(geo, mat);
 }
 
-function createRingMesh(ring: RingConfig, loader: TextureLoaderSafe): THREE.Mesh {
+function createRingMesh(
+  ring: RingConfig,
+  loader: TextureLoaderSafe,
+  quality: TextureQuality,
+): THREE.Mesh {
   const geo = createRadialRingGeometry(ring.innerRadius, ring.outerRadius);
-  const tex = ring.texture
-    ? loader.load(ring.texture, {
+  const ringTexPath = ring.texture
+    ? resolveTexturePath(ring.texture, ring.hdTexture, quality)
+    : undefined;
+  const tex = ringTexPath
+    ? loader.load(ringTexPath, {
         srgb: true,
         fallbackColor: '#d8c29d',
         accentColor: '#9e8867',
@@ -214,6 +248,7 @@ function createRingMesh(ring: RingConfig, loader: TextureLoaderSafe): THREE.Mesh
 export function createPlanetInstance(
   data: CelestialBodyData,
   loader: TextureLoaderSafe,
+  quality: TextureQuality = '2k',
 ): PlanetInstance {
   const orbitInclinationGroup = new THREE.Group();
   orbitInclinationGroup.rotation.z = THREE.MathUtils.degToRad(data.orbitInclinationDeg);
@@ -234,7 +269,7 @@ export function createPlanetInstance(
   const sphereGeo = new THREE.SphereGeometry(data.visualRadius, segments, segments);
   const mainTex = data.proceduralKind
     ? createProceduralBodyTexture(data.proceduralKind)
-    : loader.load(data.texture, {
+    : loader.load(resolveTexturePath(data.texture, data.hdTexture, quality), {
         srgb: true,
         fallbackColor: data.fallbackColor,
         accentColor: data.accentColor,
@@ -242,17 +277,37 @@ export function createPlanetInstance(
 
   let meshMat: THREE.Material;
   if (data.id === 'earth' && data.nightTexture) {
-    const nightTex = loader.load(data.nightTexture, {
-      srgb: true,
-      fallbackColor: '#091022',
-      accentColor: '#ffcc66',
-    });
+    const nightTex = loader.load(
+      resolveTexturePath(data.nightTexture, data.hdNightTexture, quality),
+      {
+        srgb: true,
+        fallbackColor: '#091022',
+        accentColor: '#ffcc66',
+      },
+    );
+    const normalTex = data.normalTexture
+      ? loader.load(data.normalTexture, {
+          srgb: false,
+          fallbackColor: '#8080ff',
+          accentColor: '#8080ff',
+        })
+      : loader.createFallbackTexture('#8080ff', '#8080ff', false);
+    const specularTex = data.specularTexture
+      ? loader.load(data.specularTexture, {
+          srgb: false,
+          fallbackColor: '#444444',
+          accentColor: '#888888',
+        })
+      : loader.createFallbackTexture('#555555', '#555555', false);
+
     meshMat = new THREE.ShaderMaterial({
       vertexShader: EARTH_VERTEX_SHADER,
       fragmentShader: EARTH_FRAGMENT_SHADER,
       uniforms: {
         uDayMap: { value: mainTex },
         uNightMap: { value: nightTex },
+        uNormalMap: { value: normalTex },
+        uSpecularMap: { value: specularTex },
         uSunPos: { value: new THREE.Vector3(0, 0, 0) },
       },
     });
@@ -271,11 +326,14 @@ export function createPlanetInstance(
   // Clouds layer (Earth)
   let cloudsMesh: THREE.Mesh | undefined;
   if (data.cloudsTexture) {
-    const cloudsTex = loader.load(data.cloudsTexture, {
-      srgb: true,
-      fallbackColor: '#ffffff',
-      accentColor: '#dbeafe',
-    });
+    const cloudsTex = loader.load(
+      resolveTexturePath(data.cloudsTexture, data.hdCloudsTexture, quality),
+      {
+        srgb: true,
+        fallbackColor: '#ffffff',
+        accentColor: '#dbeafe',
+      },
+    );
     const cloudsGeo = new THREE.SphereGeometry(data.visualRadius * 1.016, 48, 48);
     const cloudsMat = new THREE.MeshStandardMaterial({
       map: cloudsTex,
@@ -291,11 +349,14 @@ export function createPlanetInstance(
 
   // Thick atmospheric cloud envelope (Venus)
   if (data.atmosphereTexture) {
-    const atmoTex = loader.load(data.atmosphereTexture, {
-      srgb: true,
-      fallbackColor: '#e8c48d',
-      accentColor: '#f5dfb8',
-    });
+    const atmoTex = loader.load(
+      resolveTexturePath(data.atmosphereTexture, data.hdAtmosphereTexture, quality),
+      {
+        srgb: true,
+        fallbackColor: '#e8c48d',
+        accentColor: '#f5dfb8',
+      },
+    );
     const atmoGeo = new THREE.SphereGeometry(data.visualRadius * 1.018, 48, 48);
     const atmoMat = new THREE.MeshStandardMaterial({
       map: atmoTex,
@@ -322,7 +383,7 @@ export function createPlanetInstance(
   // Planetary rings (Saturn, Uranus)
   let ringMesh: THREE.Mesh | undefined;
   if (data.ring) {
-    ringMesh = createRingMesh(data.ring, loader);
+    ringMesh = createRingMesh(data.ring, loader, quality);
     axialGroup.add(ringMesh);
   }
 
@@ -484,6 +545,82 @@ export function setOrbitHighlight(
   } else {
     instance.orbitMaterial.color.copy(def);
     instance.orbitMaterial.opacity = instance.data.parentId ? 0.16 : 0.22;
+  }
+}
+
+export function applyPlanetQuality(
+  instance: PlanetInstance,
+  loader: TextureLoaderSafe,
+  quality: TextureQuality,
+): void {
+  const { data } = instance;
+  if (data.proceduralKind) return;
+
+  const mainTex = loader.load(resolveTexturePath(data.texture, data.hdTexture, quality), {
+    srgb: true,
+    fallbackColor: data.fallbackColor,
+    accentColor: data.accentColor,
+  });
+
+  if (data.id === 'earth' && data.nightTexture) {
+    const shaderMat = instance.mesh.material as THREE.ShaderMaterial;
+    const nightTex = loader.load(
+      resolveTexturePath(data.nightTexture, data.hdNightTexture, quality),
+      {
+        srgb: true,
+        fallbackColor: '#091022',
+        accentColor: '#ffcc66',
+      },
+    );
+    shaderMat.uniforms.uDayMap.value = mainTex;
+    shaderMat.uniforms.uNightMap.value = nightTex;
+  } else {
+    const stdMat = instance.mesh.material as THREE.MeshStandardMaterial;
+    stdMat.map = mainTex;
+    stdMat.needsUpdate = true;
+  }
+
+  if (instance.cloudsMesh && data.cloudsTexture) {
+    const cloudsTex = loader.load(
+      resolveTexturePath(data.cloudsTexture, data.hdCloudsTexture, quality),
+      {
+        srgb: true,
+        fallbackColor: '#ffffff',
+        accentColor: '#dbeafe',
+      },
+    );
+    const cloudsMat = instance.cloudsMesh.material as THREE.MeshStandardMaterial;
+    cloudsMat.map = cloudsTex;
+    cloudsMat.alphaMap = cloudsTex;
+    cloudsMat.needsUpdate = true;
+  }
+
+  if (instance.cloudsMesh && data.atmosphereTexture) {
+    const atmoTex = loader.load(
+      resolveTexturePath(data.atmosphereTexture, data.hdAtmosphereTexture, quality),
+      {
+        srgb: true,
+        fallbackColor: '#e8c48d',
+        accentColor: '#f5dfb8',
+      },
+    );
+    const atmoMat = instance.cloudsMesh.material as THREE.MeshStandardMaterial;
+    atmoMat.map = atmoTex;
+    atmoMat.needsUpdate = true;
+  }
+
+  if (instance.ringMesh && data.ring?.texture) {
+    const ringTex = loader.load(
+      resolveTexturePath(data.ring.texture, data.ring.hdTexture, quality),
+      {
+        srgb: true,
+        fallbackColor: '#d8c29d',
+        accentColor: '#9e8867',
+      },
+    );
+    const ringMat = instance.ringMesh.material as THREE.MeshStandardMaterial;
+    ringMat.map = ringTex;
+    ringMat.needsUpdate = true;
   }
 }
 
