@@ -1,0 +1,533 @@
+import type { LocalizedText } from '../i18n/translations';
+import type { CelestialBodyId } from './solarSystemData';
+
+export interface CelestialBodyDetails {
+  overview: LocalizedText;
+  atmosphere: LocalizedText;
+  structure: LocalizedText;
+  exploration: LocalizedText;
+  facts: LocalizedText[];
+}
+
+export const PLANET_DETAILS: Record<CelestialBodyId, CelestialBodyDetails> = {
+  sun: {
+    overview: {
+      ru: 'Солнце — звезда главной последовательности спектрального класса G2V, сформировавшаяся около 4,6 миллиарда лет назад из гравитационно сжавшегося газопылевого облака. Его излучение задаёт климат, фотосинтез и динамику магнитосфер всех планет системы.',
+      en: 'The Sun is a G2V main-sequence star formed roughly 4.6 billion years ago from a collapsing molecular cloud. Its electromagnetic output drives planetary climates, photosynthesis, and the heliosphere.',
+    },
+    atmosphere: {
+      ru: 'Состоит примерно на 73% из водорода и 25% из гелия. Видимая фотосфера (~5 500 °C) покрыта гранулами конвекции и тёмными магнитными пятнами; над ней лежат хромосфера и корона, разогретая до миллионов градусов и рождающая солнечный ветер.',
+      en: 'Composed of roughly 73% hydrogen and 25% helium. The visible photosphere (~5,500 °C) seethes with convection granules and magnetic sunspots beneath the chromosphere and a million-degree corona that launches the solar wind.',
+    },
+    structure: {
+      ru: 'В термоядерном ядре температура достигает 15 млн °C, а давление в 250 млрд раз выше земного. Выше располагаются зона лучистого переноса и конвективная зона, где горячая плазма поднимается к поверхности за несколько недель.',
+      en: 'Inside its fusion core, temperatures reach 15 million °C under 250 billion times Earth’s atmospheric pressure. Energy travels outward through the radiative zone and the turbulent convective zone.',
+    },
+    exploration: {
+      ru: 'Солнечную активность непрерывно отслеживают SOHO и SDO, а зонд NASA Parker Solar Probe ныряет прямо в верхние слои солнечной короны и уже сблизился со звездой на рекордные 6,1 млн км. Европейский Solar Orbiter впервые снимает полюса Солнца.',
+      en: 'Solar activity is monitored continuously by SOHO and SDO, while NASA’s Parker Solar Probe flies directly through the upper corona and ESA’s Solar Orbiter captures the first close-up views of the Sun’s poles.',
+    },
+    facts: [
+      {
+        ru: 'Фотону требуется всего ~8 минут 20 секунд, чтобы долететь от поверхности Солнца до Земли, но десятки тысяч лет — чтобы пробиться из ядра до фотосферы.',
+        en: 'Sunlight reaches Earth in 8 minutes 20 seconds, yet individual photons take tens of thousands of years to diffuse from the core to the surface.',
+      },
+      {
+        ru: 'Из-за плазменной природы экватор Солнца вращается быстрее полюсов: оборот на экваторе занимает около 25 суток, а у полюсов — до 35 суток.',
+        en: 'Because it is made of plasma, the Sun rotates faster at its equator (~25 days) than near its poles (~35 days).',
+      },
+      {
+        ru: 'Магнитный цикл Солнца длится около 11 лет (полная смена полярности — 22 года), вызывая вспышки, выбросы корональной массы и полярные сияния на Земле.',
+        en: 'The solar magnetic cycle peaks roughly every 11 years, driving solar flares, coronal mass ejections, and dazzling auroras across Earth.',
+      },
+    ],
+  },
+  mercury: {
+    overview: {
+      ru: 'Меркурий — самая быстрая планета Солнечной системы, несущаяся по вытянутой эллиптической орбите со средней скоростью 47,4 км/с. Его год длится всего 88 земных суток, а ось почти не наклонена (0,03°), поэтому времён года на нём нет.',
+      en: 'Mercury is the fastest-orbiting planet, racing along an eccentric path at an average 47.4 km/s. With an axial tilt of just 0.03°, it experiences practically no seasons.',
+    },
+    atmosphere: {
+      ru: 'Плотную атмосферу планета не удерживает — её окружает сверхтонкая экзосфера из атомов кислорода, натрия и гелия, выбитых солнечным ветром. Поверхность испещрена древними кратерами и гигантскими уступами — эскарпами, возникшими при сжатии остывающей коры.',
+      en: 'Lacking a dense atmosphere, Mercury has only a tenuous exosphere of sodium, oxygen, and helium atoms sputtered by the solar wind. Its ancient cratered crust is scarred by towering lobate scarps formed as the planet shrank.',
+    },
+    structure: {
+      ru: 'Меркурий выделяется аномально огромным металлическим ядром, которое занимает около 85% радиуса планеты и частично остаётся расплавленным, генерируя слабое магнитное поле (~1% от земного).',
+      en: 'Mercury possesses an extraordinarily massive iron-rich core spanning roughly 85% of the planet’s radius, partly molten and sustaining a weak global magnetic field (~1% of Earth’s strength).',
+    },
+    exploration: {
+      ru: 'Первым планету снял Mariner 10 (1974–1975), а в 2011–2015 годах аппарат MESSENGER выполнил полную картографию и обнаружил водяной лёд в вечной тени полярных кратеров. Сейчас к Меркурию летит совместная миссия BepiColombo (выход на орбиту — в конце 2026 года).',
+      en: 'Mariner 10 imaged nearly half of Mercury in the 1970s, and MESSENGER orbited from 2011 to 2015, revealing water ice inside permanently shadowed polar craters. The ESA–JAXA BepiColombo mission is en route.',
+    },
+    facts: [
+      {
+        ru: 'Равнина Жары (Caloris Basin) шириной около 1 550 км — один из крупнейших ударных бассейнов в Солнечной системе; удар вызвал хаотический рельеф на противоположной стороне планеты.',
+        en: 'The 1,550 km Caloris Basin is one of the largest impact craters in the Solar System, sending seismic waves that crumpled terrain on the exact opposite side.',
+      },
+      {
+        ru: 'Несмотря на близость к Солнцу, на дне полярных кратеров температура никогда не поднимается выше -170 °C, сохраняя залежи чистого льда.',
+        en: 'Even though Mercury orbits closest to the Sun, permanently shadowed craters near its poles stay below -170 °C and harbor water ice.',
+      },
+      {
+        ru: 'Меркурий заперт в орбитально-вращательном резонансе 3:2: за каждые два оборота вокруг Солнца он успевает повернуться вокруг своей оси ровно три раза.',
+        en: 'Mercury is locked in a 3:2 spin–orbit resonance, rotating three times on its axis for every two revolutions around the Sun.',
+      },
+    ],
+  },
+  venus: {
+    overview: {
+      ru: 'Венеру часто называют «сестрой-близнецом» Земли из-за почти одинакового размера и массы (81,5% земной), но её эволюция пошла по сценарию неконтролируемого парникового эффекта, превратив мир в раскалённую пустыню.',
+      en: 'Often called Earth’s twin for its similar size and mass (81.5% of Earth’s), Venus underwent a runaway greenhouse catastrophe that turned it into the hottest planet in the Solar System.',
+    },
+    atmosphere: {
+      ru: 'Атмосфера состоит на 96,5% из углекислого газа и укрыта плотным слоем облаков из серной кислоты. Давление у поверхности достигает 92 атмосфер (как на глубине 900 м в океане Земли), а температура около +465 °C выше температуры плавления свинца.',
+      en: 'Its 96.5% CO₂ atmosphere is shrouded in opaque sulfuric-acid clouds, crushing the surface under 92 bars of pressure (like 900 m deep in Earth’s oceans) and roasting rock at +465 °C — hotter than Mercury.',
+    },
+    structure: {
+      ru: 'Под базальтовой корой и силикатной мантией скрыто крупное железное ядро. Из-за крайне медленного ретроградного вращения (243 суток) у Венеры нет заметного собственного динамо-магнитного поля — атмосферу от сдувания защищает лишь наведённая ионосфера.',
+      en: 'Beneath its volcanic basalt plains and silicate mantle lies an iron core. Because Venus spins backward only once every 243 Earth days, it lacks an internal magnetic dipole.',
+    },
+    exploration: {
+      ru: 'Советские аппараты серии «Венера» (особенно «Венера-7, -9, -13») впервые совершили посадку на другую планету и передали цветные панорамы раскалённого базальта. Зонд NASA Magellan провёл радарную съёмку 98% поверхности, а в 2030-х готовятся миссии VERITAS, DAVINCI и EnVision.',
+      en: 'The Soviet Venera landers achieved the first soft landings on another planet and transmitted surface panoramas, while NASA’s Magellan mapped 98% of the surface by radar. Upcoming missions include VERITAS, DAVINCI, and EnVision.',
+    },
+    facts: [
+      {
+        ru: 'Венера вращается вокруг своей оси в обратную сторону — на ней Солнце встаёт на западе и садится на востоке.',
+        en: 'Venus rotates backward (retrograde) relative to most planets, meaning the Sun rises in the west and sets in the east.',
+      },
+      {
+        ru: 'Сутки на Венере (звёздный оборот 243 земных дня) длиннее её собственного года (224,7 земных дня).',
+        en: 'A sidereal day on Venus (243 Earth days) lasts longer than a Venusian year (224.7 Earth days).',
+      },
+      {
+        ru: 'На высоте 50–55 км в облаках Венеры давление и температура (~20–30 °C) наиболее близки к земным условиям во всей Солнечной системе.',
+        en: 'Around 50–55 km above the surface, temperatures (~20–30 °C) and pressure (~1 bar) are remarkably Earth-like.',
+      },
+      {
+        ru: 'Недавно при повторном анализе радаров Magellan учёные обнаружили активные вулканические жерла, менявшие форму всего за несколько месяцев.',
+        en: 'Re-analysis of Magellan radar data revealed a volcanic vent that visibly changed shape over eight months, proving Venus is still volcanically active.',
+      },
+    ],
+  },
+  earth: {
+    overview: {
+      ru: 'Земля — крупнейшая из планет земной группы и единственный известный мир в обитаемой зоне звезды, где на поверхности стабильно текут океаны жидкой воды и существует богатая биосфера.',
+      en: 'Earth is the largest terrestrial planet and the only known world orbiting in a stellar habitable zone with persistent liquid oceans and a thriving biosphere.',
+    },
+    atmosphere: {
+      ru: 'Азотно-кислородная атмосфера (78% N₂, 21% O₂) поддерживается живыми организмами, смягчает суточные перепады температур, сжигает большинство метеороидов и вместе с озоновым слоем экранирует жёсткий солнечный ультрафиолет.',
+      en: 'Its nitrogen–oxygen atmosphere (78% N₂, 21% O₂) is continually refreshed by life, moderates surface temperatures, burns up incoming meteoroids, and shields the surface from UV radiation via the ozone layer.',
+    },
+    structure: {
+      ru: 'Подвижные литосферные плиты скользят по вязкой мантии, вызывая континентальный дрейф, горообразование и круговорот углерода. Конвекция во внешнем жидком железоникелевом ядре генерирует мощное магнитное поле, защищающее атмосферу от солнечного ветра.',
+      en: 'Tectonic plates drift atop a convecting silicate mantle, recycling crust and regulating the carbon cycle. Convection inside a liquid iron–nickel outer core generates a global magnetosphere that deflects the solar wind.',
+    },
+    exploration: {
+      ru: 'Околоземная орбита стала домом для сотен спутников дистанционного зондирования (Landsat, Sentinel, GOES, ГЛОНАСС/GPS) и Международной космической станции (МКС), где с 2000 года непрерывно работают космонавты.',
+      en: 'Earth is continuously monitored by fleets of weather and climate satellites (Landsat, Copernicus Sentinel, GOES) and serves as home base for the International Space Station, continuously crewed since 2000.',
+    },
+    facts: [
+      {
+        ru: 'Более 71% поверхности Земли покрыто водой, но по объёму вся вода океанов составляет меньше 0,1% от общей массы планеты.',
+        en: 'Liquid water covers over 71% of Earth’s surface, yet accounts for less than 0.1% of the planet’s total mass.',
+      },
+      {
+        ru: 'Ось вращения наклонена на 23,44°, а стабилизирует этот наклон именно массивная Луна — без неё климат испытывал бы хаотические скачки.',
+        en: 'Earth’s 23.44° axial tilt — stabilized by the gravitational pull of our unusually large Moon — gives us mild, predictable seasons.',
+      },
+      {
+        ru: 'Самая глубокая точка океана — Бездна Челленджера (~10 935 м) — глубже, чем высота Эвереста над уровнем моря (8 849 м).',
+        en: 'The ocean’s Challenger Deep (~10,935 m) plunges deeper below sea level than Mount Everest rises above it (8,849 m).',
+      },
+    ],
+  },
+  moon: {
+    overview: {
+      ru: 'Луна — пятый по величине спутник в Солнечной системе и крупнейший относительно своей планеты (около четверти диаметра Земли). Вероятно, она образовалась 4,5 млрд лет назад в результате касательного столкновения прото-Земли с телом размером с Марс (Тейей).',
+      en: 'The Moon is the fifth-largest satellite in the Solar System and by far the largest relative to its host planet (over a quarter of Earth’s diameter), likely born 4.5 billion years ago from a giant impact with a Mars-sized protoplanet.',
+    },
+    atmosphere: {
+      ru: 'Луна окружена лишь разреженной экзосферой, поэтому небо на ней всегда чёрное даже днём. Поверхность делится на светлые гористые материки (анортозит) и тёмные базальтовые «моря» — застывшие миллиарды лет назад лавовые равнины.',
+      en: 'Surrounded only by an ultra-thin exosphere, the Moon has pitch-black daytime skies. Its surface contrasts bright, heavily cratered anorthosite highlands with dark basaltic maria — ancient frozen lava plains.',
+    },
+    structure: {
+      ru: 'Сейсмометры миссий «Аполлон» показали наличие твёрдого внутреннего и частично расплавленного внешнего железного ядра, а также толстой мантии и коры (до 60 км на обратной стороне). Глубоко под реголитом обнаружены локальные «лунотрясения».',
+      en: 'Apollo seismometers revealed a small iron core (solid inner, fluid outer), a thick silicate mantle, and an asymmetric crust that is significantly thicker on the far side.',
+    },
+    exploration: {
+      ru: 'Единственное небесное тело за пределами Земли, на которое ступал человек: с 1969 по 1972 год 12 астронавтов программ «Аполлон» доставили 382 кг грунта. Советские «Луноходы» и китайские аппараты «Чанъэ» (включая «Чанъэ-6» с обратной стороны Луны) продолжили исследования, а программа Artemis готовит возвращение людей.',
+      en: 'The only world beyond Earth walked by humans: 12 Apollo astronauts returned 382 kg of lunar samples. Soviet Lunokhod rovers, China’s Chang’e missions (returning far-side samples), and NASA’s Artemis program continue lunar exploration.',
+    },
+    facts: [
+      {
+        ru: 'Из-за приливного захвата Луна всегда обращена к Земле одной стороной, хотя из-за либраций с Земли можно увидеть около 59% её поверхности.',
+        en: 'Tidal locking keeps the same lunar hemisphere facing Earth, though orbital librations let us glimpse about 59% of the Moon’s surface over time.',
+      },
+      {
+        ru: 'Приливное трение ежегодно замедляет вращение Земли и отодвигает Луну примерно на 3,8 сантиметра — это точно измеряется лазерами и уголковыми отражателями.',
+        en: 'Tidal friction gradually slows Earth’s rotation and pushes the Moon ~3.8 cm farther away every year, tracked via laser retroreflectors.',
+      },
+      {
+        ru: 'Бассейн Южный полюс — Эйткен диаметром ~2 500 км и глубиной до 8 км является одним из крупнейших древних кратеров во всей Солнечной системе.',
+        en: 'The South Pole–Aitken basin spans roughly 2,500 km across and plunges up to 8 km deep, ranking among the largest impact craters in the Solar System.',
+      },
+    ],
+  },
+  mars: {
+    overview: {
+      ru: 'Марс — холодная пустынная планета со сменой времён года, полярными шапками и самыми выразительными геологическими гигантами системы. Миллиарды лет назад по его руслам текли реки и плескались озёра жидкой воды.',
+      en: 'Mars is a cold desert world with Earth-like seasons, polar ice caps, and colossal volcanoes. Dried river deltas and lakebeds show that liquid water once flowed freely across its ancient surface.',
+    },
+    atmosphere: {
+      ru: 'Разреженная атмосфера (около 0,6% земного давления) на 95% состоит из CO₂, но всё же разгоняет глобальные пылевые бури, способные укутать планету на месяцы. Ржавый оттенок пейзажам придаёт пыль оксида железа.',
+      en: 'Its thin 95% CO₂ atmosphere (~0.6% of Earth’s pressure) still fuels planet-encircling dust storms. Iron-oxide dust gives the Martian deserts their signature rust-red hue.',
+    },
+    structure: {
+      ru: 'Данные посадочного модуля InSight показали, что у Марса относительно крупное, преимущественно жидкое ядро (~1 830 км в радиусе), богатое лёгкими элементами, а кора толщиной 40–70 км почти не разбита на движущиеся тектонические плиты.',
+      en: 'NASA’s InSight lander measured a surprisingly large liquid iron-alloy core (~1,830 km radius) and a thick, rigid crust lacking active plate tectonics — allowing volcanoes to grow to monumental heights.',
+    },
+    exploration: {
+      ru: 'Самая изученная планета после Земли: на поверхности трудились марсоходы Sojourner, Spirit, Opportunity, Curiosity (с 2012 года) и Perseverance с первым марсианским вертолётом Ingenuity, совершившим 72 полёта.',
+      en: 'The most thoroughly explored planet after Earth: rovers Spirit, Opportunity, Curiosity, and Perseverance — paired with the Ingenuity helicopter (72 flights) — have unveiled Mars’s watery past.',
+    },
+    facts: [
+      {
+        ru: 'Каньонная система Долины Маринер протянулась более чем на 4 000 км и достигает глубины 7 км — в земных масштабах она пересекла бы всю Европу или США.',
+        en: 'Valles Marineris stretches over 4,000 km long and plunges up to 7 km deep — roughly the width of the continental United States.',
+      },
+      {
+        ru: 'Потухший вулкан Олимп высотой 21,9 км и диаметром основания ~600 км почти втрое выше Эвереста.',
+        en: 'Olympus Mons towers 21.9 km high with a 600 km base, making it nearly three times taller than Mount Everest.',
+      },
+      {
+        ru: 'На Марсе закаты выглядят голубоватыми: мелкая пыль рассеивает красный свет под большими углами, пропуская к наблюдателю синие лучи около Солнца.',
+        en: 'Sunsets on Mars glow an eerie twilight blue because fine atmospheric dust scatters red light away while letting blue light travel forward near the Sun.',
+      },
+    ],
+  },
+  jupiter: {
+    overview: {
+      ru: 'Юпитер — «король планет»: его масса более чем в 2,5 раза превышает массу всех остальных планет Солнечной системы вместе взятых. Своей мощной гравитацией он формировал архитектуру пояса астероидов и не раз перехватывал блуждающие кометы.',
+      en: 'Jupiter is the king of planets, holding more than 2.5 times the mass of all other Solar System planets combined. Its gravity sculpted the asteroid belt and deflects many incoming comets.',
+    },
+    atmosphere: {
+      ru: 'Полосатая верхняя атмосфера из водорода, гелия, аммиака и гидросульфида аммония разделена на светлые зоны и тёмные пояса, где бушуют струйные течения скоростью свыше 500 км/ч. Знаменитое Большое Красное Пятно — антициклон шире Земли, наблюдаемый уже более 300 лет.',
+      en: 'Ammonia and ammonium-hydrosulfide clouds form alternating belts and zones whipped by 500+ km/h jet streams. The Great Red Spot is a centuries-old anticyclonic storm larger than Earth.',
+    },
+    structure: {
+      ru: 'Твёрдой поверхности у газового гиганта нет: по мере погружения давление в миллионы атмосфер сжимает водород в жидкий металлический океан, проводящий электричество и порождающий гигантское магнитное поле, в 20 000 раз мощнее земного.',
+      en: 'Jupiter has no solid ground; extreme pressures crush hydrogen deeper down into a vast ocean of electrically conducting liquid metallic hydrogen around a diffuse heavy-element core, powering an enormous magnetosphere.',
+    },
+    exploration: {
+      ru: 'После пролётов Pioneer 10/11, Voyager 1/2 и орбитального зонда Galileo (спустившего спускаемый зонд в облака в 1995 году) с 2016 года планету изучает миссия NASA Juno, заглядывая под плотный покров облаков с помощью гравиметрии и микроволн.',
+      en: 'Following Pioneer, Voyager, and the Galileo orbiter (which dropped an atmospheric probe in 1995), NASA’s Juno spacecraft has been mapping Jupiter’s deep gravity, magnetic field, and polar cyclones since 2016.',
+    },
+    facts: [
+      {
+        ru: 'Несмотря на колоссальные размеры, сутки на Юпитере самые короткие в Солнечной системе — всего 9 часов 55 минут, из-за чего планета заметно сплюснута у полюсов.',
+        en: 'Jupiter spins faster than any other planet, completing a day in just 9 hours 55 minutes and visibly bulging at its equator.',
+      },
+      {
+        ru: 'Вокруг Юпитера открыто уже 95 подтверждённых спутников, а также слабые тёмные кольца из мелкой пыли, выбитой с внутренних лун.',
+        en: 'Jupiter boasts 95 confirmed moons plus a faint system of dark dust rings kicked off its innermost moons by micrometeoroids.',
+      },
+      {
+        ru: 'На полюсах Юпитера зонд Juno открыл удивительные геометрические «хороводы» из 5–8 гигантских циклонов, вращающихся вокруг центрального вихря.',
+        en: 'NASA’s Juno discovered geometric clusters of giant cyclones arranged in stable pentagons and octagons around Jupiter’s poles.',
+      },
+    ],
+  },
+  io: {
+    overview: {
+      ru: 'Ио — самый внутренний из четырёх галилеевых спутников Юпитера и самое вулканически активное тело Солнечной системы. Его облик непрерывно обновляется сотнями действующих кальдер и лавовых озёр.',
+      en: 'Io is the innermost Galilean moon of Jupiter and the most volcanically active world in the Solar System, continuously resurfaced by hundreds of active calderas and glowing lava lakes.',
+    },
+    atmosphere: {
+      ru: 'Чрезвычайно тонкая атмосфера из диоксида серы (SO₂), выбрасываемого вулканами; при уходе в тень Юпитера газ частично вымерзает прямо на поверхность. Поверхность пестрит оттенками жёлтого, оранжевого и красного от соединений серы.',
+      en: 'Its ultra-thin sulfur-dioxide (SO₂) atmosphere is fed by volcanic plumes and partly freezes out as frost whenever Io passes into Jupiter’s shadow. Sulfur compounds paint the surface yellow, orange, and red.',
+    },
+    structure: {
+      ru: 'Находится в орбитальном резонансе Лапласа 4:2:1 с Европой и Ганимедом. Гравитация Юпитера буквально «разминает» силикатную мантию Ио приливным трением, поднимая твёрдую кору на десятки метров и расплавляя недра вокруг железного ядра.',
+      en: 'Locked in a 4:2:1 Laplace resonance with Europa and Ganymede, Io suffers intense tidal flexing from Jupiter that lifts its crust by tens of meters and heats a global magma-rich mantle around an iron core.',
+    },
+    exploration: {
+      ru: 'Первые вулканические плюмы заснял Voyager 1 в 1979 году; позже Galileo и Juno пролетали всего в 1 500 км от поверхности, сфотографировав озеро Патера Локи и шлейфы пепла высотой сотни километров.',
+      en: 'Voyager 1 shocked scientists by capturing active plumes in 1979; Galileo and more recently NASA’s Juno flew as close as 1,500 km, imaging glowing lava lakes like Loki Patera.',
+    },
+    facts: [
+      {
+        ru: 'На Ио насчитывается более 400 действующих вулканов — фонтаны некоторых из них взлетают на высоту до 300–400 км в космический вакуум.',
+        en: 'Io hosts over 400 active volcanoes, some blasting umbrella-shaped plumes 300–400 km high into space.',
+      },
+      {
+        ru: 'За счёт приливного разогрева температура лавы в горячих точках Ио превышает +1 600 °C — горячее современных земных базальтовых извержений.',
+        en: 'Some silicate lava flows on Io erupt at temperatures above 1,600 °C — hotter than any modern lava on Earth.',
+      },
+      {
+        ru: 'Вдоль орбиты Ио тянется гигантский светящийся тор из ионизированной плазмы, вызывающий яркие ультрафиолетовые полярные сияния на самом Юпитере.',
+        en: 'Escaping volcanic gases feed a giant glowing plasma torus along Io’s orbit, generating powerful auroral footprints on Jupiter.',
+      },
+    ],
+  },
+  europa: {
+    overview: {
+      ru: 'Европа — немного меньше нашей Луны, но считается одним из главных кандидатов на существование внеземной жизни. Под её гладким ледяным панцирем плещется огромный солёный океан жидкой воды.',
+      en: 'Slightly smaller than Earth’s Moon, Europa is one of the top astrobiological targets in the Solar System because a vast global saltwater ocean lies hidden beneath its bright icy shell.',
+    },
+    atmosphere: {
+      ru: 'Имеет сверхтонкую кислородную экзосферу, возникающую, когда жёсткая радиация Юпитера расщепляет молекулы водяного льда. Поверхность почти лишена крупных кратеров — лёд постоянно трескается, сдвигается и обновляется бурыми минеральными разломами (линеями).',
+      en: 'Radiation from Jupiter splits surface water molecules into a tenuous oxygen exosphere. Europa’s icy crust is among the smoothest surfaces in the Solar System, crisscrossed by reddish-brown ridges and fractured chaos terrain.',
+    },
+    structure: {
+      ru: 'Под слоем водного льда толщиной около 15–25 км, по данным магнитометров Galileo, скрыт глобальный солёный океан глубиной до 100 км, лежащий прямо на каменистой силикатной мантии — возможно, с гидротермальными источниками на дне.',
+      en: 'Magnetic induction measurements by Galileo point to a salty ocean up to 100 km deep beneath a 15–25 km ice shell, resting directly on a rocky seafloor that may host hydrothermal vents.',
+    },
+    exploration: {
+      ru: 'Миссия Galileo раскрыла строение льда и признаки подлёдного океана. В октябре 2024 года стартовал флагманский аппарат NASA Europa Clipper (прибытие в 2030 году), который совершит около 50 близких пролётов для радарного зондирования льда.',
+      en: 'Galileo uncovered compelling magnetic evidence for the subsurface ocean. Launched in October 2024, NASA’s Europa Clipper (arriving 2030) will perform nearly 50 close flybys with ice-penetrating radar.',
+    },
+    facts: [
+      {
+        ru: 'Океан Европы, по оценкам планетологов, содержит примерно вдвое больше жидкой воды, чем все океаны Земли вместе взятые.',
+        en: 'Europa’s hidden ocean is estimated to hold roughly twice as much liquid water as all of Earth’s oceans combined.',
+      },
+      {
+        ru: 'Ультрафиолетовые наблюдения телескопа «Хаббл» зафиксировали возможные гейзеры водяного пара, прорывающиеся сквозь трещины у южного полюса.',
+        en: 'Hubble ultraviolet observations have spotted tentative plumes of water vapor venting from fractures near Europa’s south pole.',
+      },
+      {
+        ru: 'Ледяная кора Европы настолько молода по геологическим меркам, что её средний возраст оценивается всего в 40–90 миллионов лет.',
+        en: 'Tectonic resurfacing keeps Europa’s icy crust astonishingly young — averaging just 40 to 90 million years old.',
+      },
+    ],
+  },
+  ganymede: {
+    overview: {
+      ru: 'Ганимед — крупнейший спутник в Солнечной системе: по диаметру (5 268 км) он превосходит даже планету Меркурий и Плутон. Если бы Ганимед вращался вокруг Солнца, а не Юпитера, его классифицировали бы как полноценную планету.',
+      en: 'Ganymede is the largest moon in the Solar System: at 5,268 km wide, it is bigger than both Mercury and Pluto. If it orbited the Sun directly, it would easily be considered a planet.',
+    },
+    atmosphere: {
+      ru: 'Тонкая кислородная экзосфера с примесью озона и водяного пара. На поверхности соседствуют два типа ландшафта: тёмные древние кратерированные области возрастом ~4 млрд лет и более светлые полосы тектонически обновлённого льда.',
+      en: 'Wrapped in a tenuous oxygen exosphere, Ganymede displays two contrasting terrains: dark, ancient cratered regions (~4 billion years old) and lighter, grooved bands shaped by icy tectonics.',
+    },
+    structure: {
+      ru: 'Ганимед — единственный спутник в Солнечной системе, обладающий собственным внутренним дипольным магнитным полем, которое рождает конвекция в его жидком железном ядре. Выше ядра и каменистой мантии слоятся лёд высокого давления и подлёдный солёный океан.',
+      en: 'Ganymede is the only moon known to generate its own intrinsic dipole magnetic field from a convecting liquid iron core, surrounded by a rocky mantle and a deep ocean sandwiched between layers of high-pressure ice.',
+    },
+    exploration: {
+      ru: 'Детально исследовался Galileo и Juno (крупнейший снимок за 20 лет сделан в 2021 году). Европейская миссия ESA JUICE, запущенная в 2023 году, в 2034 году выйдет на постоянную орбиту вокруг самого Ганимеда — впервые в истории для спутника внешней планеты.',
+      en: 'Studied closely by Galileo and Juno, Ganymede is the primary destination of ESA’s JUICE mission (launched 2023), which will become the first spacecraft ever to enter orbit around an outer-planet moon in 2034.',
+    },
+    facts: [
+      {
+        ru: 'Собственная магнитосфера Ганимеда вырезает «пузырь» внутри гигантского магнитного поля Юпитера и зажигает вокруг спутника полярные сияния.',
+        en: 'Ganymede’s magnetosphere carves its own magnetic bubble inside Jupiter’s massive field and produces glowing oxygen auroras.',
+      },
+      {
+        ru: 'Океан на глубине ~150 км, возможно, даже состоит из нескольких разделённых прослоек воды и плотных модификаций льда.',
+        en: 'Its buried ocean, ~150 km down, may contain more water than Earth’s surface seas, layered between exotic high-pressure ice phases.',
+      },
+      {
+        ru: 'Радиус Ганимеда составляет около 77% от радиуса Марса, но из-за высокого содержания водяного льда его масса примерно вдвое меньше марсианской.',
+        en: 'Although Ganymede is 77% as wide as Mars, its high water-ice content leaves it with roughly half of Mercury’s mass.',
+      },
+    ],
+  },
+  callisto: {
+    overview: {
+      ru: 'Каллисто — самый удалённый из галилеевых спутников Юпитера и третий по размеру спутник в Солнечной системе (почти равен Меркурию). Он не участвует в орбитальном резонансе со своими «соседями» и поэтому почти не разогревался приливами.',
+      en: 'Callisto is the outermost Galilean moon and the third-largest moon in the Solar System, nearly the size of Mercury. Left outside the Laplace resonance, it escaped heavy tidal heating.',
+    },
+    atmosphere: {
+      ru: 'Очень разреженная атмосфера из углекислого газа и молекулярного кислорода. Поверхность Каллисто — одна из самых древних и наиболее плотно покрытых кратерами в Солнечной системе: на ней практически не осталось свободного места от ударов за 4 миллиарда лет.',
+      en: 'Encased in an ultra-thin carbon-dioxide and oxygen exosphere, Callisto boasts the oldest, most heavily cratered surface in the Solar System — saturated with impacts over 4 billion years.',
+    },
+    structure: {
+      ru: 'В отличие от остальных галилеевых лун, недра Каллисто расслоились лишь частично: ядро, вероятно, смешано из камня и льда. Несмотря на это, данные Galileo указывают на возможный глубокий солёный океан под толстой ледяной корой (более 100 км).',
+      en: 'Unlike its siblings, Callisto’s interior never fully differentiated, remaining a mixed rock-and-ice mantle, though Galileo magnetic data still hint at a deep salty ocean over 100 km beneath its ancient crust.',
+    },
+    exploration: {
+      ru: 'Пролёты Voyager и Galileo засняли многокольцевые структуры и яркие ледяные пики кратеров. Зонды ESA JUICE и NASA Europa Clipper также выполнят серию пролётов Каллисто в 2030-х годах.',
+      en: 'Imaged by Voyager and Galileo, Callisto will be revisited in the early 2030s by both ESA’s JUICE (with over 20 flybys) and NASA’s Europa Clipper.',
+    },
+    facts: [
+      {
+        ru: 'Из-за большой удалённости от радиационных поясов Юпитера уровень радиации на Каллисто в сотни раз ниже, чем на Европе — это делает его наиболее удобной базой для будущих экспедиций.',
+        en: 'Because Callisto orbits outside Jupiter’s fiercest radiation belts, its surface radiation dose is hundreds of times lower than Europa’s, making it a prime candidate for future human outposts.',
+      },
+      {
+        ru: 'Гигантский кратерный бассейн Вальхалла окружён концентрическими ледяными валами диаметром до 3 800 км — словно рябью от гигантского камня на замёрзшей поверхности.',
+        en: 'The immense Valhalla impact basin is ringed by concentric fault scarps stretching up to 3,800 km across like frozen ripples.',
+      },
+      {
+        ru: 'Каллисто примерно на 50% состоит из водяного льда и на 50% из горных пород и железа.',
+        en: 'Callisto is composed of roughly equal proportions of water ice and rocky silicate material.',
+      },
+    ],
+  },
+  saturn: {
+    overview: {
+      ru: 'Сатурн — шестая планета от Солнца и вторая по величине в системе, прославленная самой грандиозной и яркой системой колец. При радиусе в 9,4 раза больше земного его средняя плотность меньше плотности воды (0,687 г/см³).',
+      en: 'Saturn is the sixth planet from the Sun and the second-largest, instantly recognizable for its breathtaking system of icy rings. Though 9.4 times Earth’s width, its bulk density is lower than liquid water (0.687 g/cm³).',
+    },
+    atmosphere: {
+      ru: 'Состоит на 96% из водорода и на 3% из гелия; золотистый оттенок придают кристаллы аммиака в верхних облаках. На экваторе дуют ураганные ветры до 1 800 км/ч, а на северном полюсе бушует устойчивый шестиугольный струйный вихрь шириной 29 000 км.',
+      en: 'Made of 96% hydrogen and 3% helium with golden ammonia haze, Saturn drives equatorial winds reaching 1,800 km/h and features a bizarre, persistent 29,000 km hexagonal jet stream around its north pole.',
+    },
+    structure: {
+      ru: 'Глубоко под плотными облаками водород сжимается в жидкий металлический слой вокруг плотного каменно-ледяного ядра массой в 10–20 раз больше Земли. Кольца простираются на ~282 000 км, но их толщина в среднем всего 10–30 метров!',
+      en: 'Below its cloud decks, hydrogen transitions into liquid metallic hydrogen wrapping a dense rocky-ice core. Saturn’s dazzling rings span ~282,000 km across yet average only 10 to 30 meters thick.',
+    },
+    exploration: {
+      ru: 'В 2004–2017 годах систему Сатурна подробно изучала орбитальная станция Cassini, совершившая 294 витка, открывшая гейзеры Энцелада и завершившаяся «Гранд-финалом» — 22 нырками прямо между кольцами и атмосферой.',
+      en: 'From 2004 to 2017, the Cassini spacecraft orbited Saturn 294 times, discovered Enceladus’s icy geysers, and ended with 22 daring dives through the narrow gap between the planet and its rings.',
+    },
+    facts: [
+      {
+        ru: 'Вокруг Сатурна подтверждено 146 спутников — больше, чем у любой другой планеты Солнечной системы.',
+        en: 'Saturn holds the Solar System record with 146 confirmed moons orbiting it.',
+      },
+      {
+        ru: 'Кольца состоят на 99% из чистого водяного льда в виде глыб от пылинки до размера дома и медленно «выпадают дождём» в атмосферу планеты.',
+        en: 'Saturn’s rings are 99% pure water ice — ranging from microscopic grains to house-sized boulders — and are gradually raining into Saturn’s upper atmosphere.',
+      },
+      {
+        ru: 'На маленьком спутнике Сатурна Энцеладе сквозь ледяные трещины бьют фонтаны водяного пара из тёплого солёного океана, подпитывая внешнее кольцо E.',
+        en: 'Cryovolcanic plumes erupting from Saturn’s small moon Enceladus feed Saturn’s tenuous outer E ring with fresh ice grains.',
+      },
+    ],
+  },
+  titan: {
+    overview: {
+      ru: 'Титан — крупнейший спутник Сатурна и второй по величине во всей Солнечной системе. Это единственный известный спутник с плотной атмосферой и единственное тело помимо Земли, на поверхности которого текут реки и плещутся озёра и моря из жидкости.',
+      en: 'Titan is Saturn’s largest moon and the second-largest in the Solar System. It is the only moon with a thick atmosphere and the only world besides Earth with stable rivers, lakes, and seas on its surface.',
+    },
+    atmosphere: {
+      ru: 'Давление азотно-метановой атмосферы (95% N₂, ~5% CH₄) в 1,45 раза выше земного! Плотная оранжевая органическая дымка скрывает поверхность в видимом свете, а при -179 °C в круговороте осадков вместо воды участвует жидкий метан и этан.',
+      en: 'Its 95% nitrogen, ~5% methane atmosphere exerts 1.45 times Earth’s surface pressure under a thick orange organic haze. At -179 °C, liquid methane and ethane fall as rain and pool into polar seas.',
+    },
+    structure: {
+      ru: 'Внешняя «каменистая» кора Титана на самом деле сложена из твёрдого как гранит водяного льда; глубже, в 50–100 км под поверхностью, вероятно, залегает глобальный океан из воды с примесью аммиака поверх каменистого ядра.',
+      en: 'Titan’s bedrock is rock-hard water ice frozen at cryogenic temperatures, concealing a deep global subsurface liquid water–ammonia ocean 50–100 km below.',
+    },
+    exploration: {
+      ru: 'В январе 2005 года европейский зонд Huygens (отделённый от Cassini) совершил мягкую посадку на Титан и передал снимки округлых ледяных «галек». В 2028 году NASA запустит винтокрылый дрон Dragonfly для полётов над дюнами и кратерами Титана.',
+      en: 'ESA’s Huygens probe touched down in January 2005 and photographed rounded water-ice cobbles in a dry riverbed. NASA’s nuclear-powered rotorcraft Dragonfly is scheduled to launch in 2028 to fly across Titan’s organic dunes.',
+    },
+    facts: [
+      {
+        ru: 'Из-за низкой гравитации (14% земной) и в 1,45 раза более плотной атмосферы человек на Титане смог бы взлететь просто с помощью пристёгнутых крыльев.',
+        en: 'With only 14% of Earth’s gravity and 4 times denser cold air, a human wearing wing-suits on Titan could literally fly by flapping their arms.',
+      },
+      {
+        ru: 'Крупнейшее углеводородное море Титана — Море Кракена — по площади сопоставимо с Каспийским морем и глубже 150 метров.',
+        en: 'Kraken Mare, Titan’s largest hydrocarbon sea, rivals the Caspian Sea in surface area and plunges deeper than 150 meters.',
+      },
+      {
+        ru: 'В экваториальных областях Титана простираются протяжённые песчаные дюны высотой до 100 м, сложенные из тёмных углеводородных частиц.',
+        en: 'Equatorial regions are blanketed by 100-meter-tall dunes made not of silicate sand, but of dark frozen hydrocarbon soot.',
+      },
+    ],
+  },
+  uranus: {
+    overview: {
+      ru: 'Уран — первый представитель ледяных гигантов, открытый Уильямом Гершелем в 1781 году (первая планета, обнаруженная с помощью телескопа). Из-за экстремального наклона оси в 97,77° он словно «катится на боку» вдоль своей орбиты.',
+      en: 'Uranus was the first planet discovered with a telescope (William Herschel, 1781). Knocked sideways to a 97.77° axial tilt, this ice giant practically rolls on its side around the Sun.',
+    },
+    atmosphere: {
+      ru: 'Атмосфера из водорода, гелия и ~2,3% метана: именно метан поглощает красный спектр солнечного света, придавая Урану нежный бирюзово-голубой цвет. Ниже 50 км располагаются облака из сероводорода и аммиака, а ветры достигают 900 км/ч.',
+      en: 'Composed of hydrogen, helium, and ~2.3% methane, which absorbs red sunlight and gives Uranus its serene cyan tint. Beneath lie clouds of hydrogen sulfide, whipped by 900 km/h winds.',
+    },
+    structure: {
+      ru: 'Основная масса Урана (~80%) приходится не на газ, а на горячую сверхплотную мантию из «льдов» — воды, аммиака и метана под огромным давлением. Его магнитное поле смещено от центра планеты и наклонено на целых 59° относительно оси вращения.',
+      en: 'Roughly 80% of Uranus’s mass sits in a hot, dense fluid mantle of water, ammonia, and methane “ices” surrounding a rocky core. Its lopsided magnetic field is tilted 59° from its spin axis and offset from the planet’s center.',
+    },
+    exploration: {
+      ru: 'Единственным земным посланцем, побывавшим вблизи Урана, остаётся Voyager 2 (январь 1986 года), открывший 10 новых лун и детали колец. В научных планах NASA и ESA сейчас приоритетной целью названа будущая флагманская миссия Uranus Orbiter and Probe.',
+      en: 'Voyager 2 remains the only spacecraft to visit Uranus (January 1986), discovering new moons and dark rings. Planetary scientists have prioritized a dedicated Uranus Orbiter and Probe mission for the coming decade.',
+    },
+    facts: [
+      {
+        ru: 'Каждый полюс Урана 42 земных года непрерывно освещён Солнцем, а затем на 42 года погружается в полярную ночь.',
+        en: 'Each Uranian pole endures 42 straight Earth years of continuous summer sunlight followed by 42 years of winter darkness.',
+      },
+      {
+        ru: 'Из всех планет Солнечной системы Уран излучает меньше всего внутреннего тепла, из-за чего в его тропопаузе зафиксирован абсолютный температурный рекорд: -224 °C.',
+        en: 'Uranus radiates far less internal heat than any other giant planet, giving it the coldest planetary atmosphere recorded in the Solar System (-224 °C).',
+      },
+      {
+        ru: 'У Урана есть система из 13 узких тёмных колец и 28 известных спутников, названных в честь персонажей пьес Шекспира и поэзии Александра Поупа (Титания, Оберон, Миранда, Ариэль).',
+        en: 'Uranus hosts 13 narrow, dark rings and 28 moons named after characters from Shakespeare and Alexander Pope, such as Miranda, Ariel, Titania, and Oberon.',
+      },
+    ],
+  },
+  neptune: {
+    overview: {
+      ru: 'Нептун — самая удалённая большая планета Солнечной системы (~4,5 млрд км от Солнца) и первая, открытая не случайным наблюдением, а математическими расчётами «на кончике пера» (Леверье и Адамс в 1846 году) по возмущениям орбиты Урана.',
+      en: 'Neptune is the outermost major planet (~4.5 billion km from the Sun) and the first discovered through mathematical prediction rather than luck, deduced in 1846 from gravitational tugs on Uranus.',
+    },
+    atmosphere: {
+      ru: 'Водородно-гелиево-метановая атмосфера насыщенного кобальтового цвета с перистыми метановыми облаками и самыми быстрыми сверхзвуковыми ветрами в Солнечной системе — до 2 100 км/ч. В отличие от спокойного Урана, на Нептуне регулярно вспыхивают гигантские штормы.',
+      en: 'Its cobalt-blue hydrogen–helium–methane atmosphere hosts bright high-altitude methane clouds and the fastest supersonic winds in the Solar System — blasting up to 2,100 km/h around transient Dark Spots.',
+    },
+    structure: {
+      ru: 'Внутри горячей водяно-аммиачно-метановой мантии под колоссальным давлением метан может разлагаться на чистый углерод, формируя целые «алмазные дожди», оседающие к твёрдому каменистому ядру. Нептун излучает в 2,6 раза больше тепла, чем получает от далёкого Солнца.',
+      en: 'Deep inside its pressurized water–ammonia–methane mantle, extreme compression likely splits methane into carbon crystals that sink as “diamond rain” toward a rocky core. Neptune radiates 2.6 times more heat than it receives from the Sun.',
+    },
+    exploration: {
+      ru: 'Как и Уран, Нептун посетил только Voyager 2 (август 1989 года), заснявший Большое Тёмное Пятно и ледяные азотные гейзеры на его крупнейшем спутнике Тритоне. Позже крупные бури отслеживал космический телескоп «Хаббл» и JWST.',
+      en: 'Visited only by Voyager 2 in August 1989, which captured the Great Dark Spot and nitrogen geysers on its moon Triton, Neptune is now regularly monitored by Hubble and the James Webb Space Telescope.',
+    },
+    facts: [
+      {
+        ru: 'С момента своего открытия в 1846 году Нептун совершил всего один полный оборот вокруг Солнца — свой первый «год» после открытия он завершил в 2011 году.',
+        en: 'Since its discovery in 1846, Neptune completed its very first full 165-year orbit around the Sun only in July 2011.',
+      },
+      {
+        ru: 'Крупнейший спутник Тритон движется по орбите в обратную сторону — вероятно, это захваченный карликовый мир из пояса Койпера, родственный Плутону.',
+        en: 'Neptune’s largest moon, Triton, orbits backward (retrograde), revealing that it is likely a captured Kuiper Belt object akin to Pluto.',
+      },
+      {
+        ru: 'При среднем расстоянии 30 а.е. солнечный свет на Нептуне в 900 раз тусклее, чем на Земле, хотя всё равно сияет как яркая звезда — примерно в 400 раз ярче земного полнолуния.',
+        en: 'At 30 AU, sunlight on Neptune is 900 times dimmer than on Earth, yet the distant Sun still shines roughly 400 times brighter than a full Moon.',
+      },
+    ],
+  },
+  pluto: {
+    overview: {
+      ru: 'Плутон — крупнейший по объёму известный карликовый мир пояса Койпера на ледяной окраине Солнечной системы. Его вытянутая и наклонённая на 17° орбита на 20 лет из каждого 248-летнего оборота заводит Плутон даже ближе к Солнцу, чем Нептун.',
+      en: 'Pluto is the largest known dwarf planet by volume in the icy Kuiper Belt. Its elongated, 17°-tilted 248-year orbit periodically brings it slightly closer to the Sun than Neptune.',
+    },
+    atmosphere: {
+      ru: 'При приближении к Солнцу поверхностный азотный, метановый и угарный лёд испаряется, создавая тонкую голубоватую многослойную дымку атмосферы; при удалении же газ снова вымерзает на грунт. Знаменитая «равнина Спутника» — гигантский ледник из вязкого азота в форме левой доли сердца.',
+      en: 'As Pluto nears the Sun, surface nitrogen, methane, and CO ices sublimate into a hazy, layered blue atmosphere that freezes back out farther along its orbit. Sputnik Planitia forms the bright left lobe of Pluto’s iconic nitrogen-ice “Heart.”',
+    },
+    structure: {
+      ru: 'Каменистое силикатное ядро занимает до 70% диаметра Плутона и окружено толстой мантией из водяного льда, из которого сложены 3–5-километровые ледяные горы (твердые как скалы при -230 °C). В глубине сохраняется тёплый реликтовый подлёдный океан.',
+      en: 'A dense rocky core spans ~70% of Pluto’s diameter, wrapped in a water-ice mantle whose crust forms 3–5 km high mountains as hard as bedrock at -230 °C, likely insulating a sluggish subsurface liquid ocean.',
+    },
+    exploration: {
+      ru: 'В июле 2015 года зонд NASA New Horizons пронёсся мимо системы Плутона на скорости 14 км/с, впервые открыв человечеству поразительно живую геологию ледяных равнин, гор Аль-Идриси и возможных криовулканов.',
+      en: 'In July 2015, NASA’s New Horizons spacecraft raced past Pluto at 14 km/s, revealing a startlingly active landscape of convecting nitrogen glaciers, towering water-ice peaks, and cryovolcanic domes.',
+    },
+    facts: [
+      {
+        ru: 'Спутник Плутона Харон настолько велик (половина диаметра Плутона), что общий центр тяжести пары лежит в пустом пространстве между ними — это настоящая двойная система.',
+        en: 'Pluto’s largest moon, Charon, is half Pluto’s diameter, placing their shared barycenter in open space between them like a true double dwarf planet.',
+      },
+      {
+        ru: 'Плутон меньше земной Луны и по площади поверхности немного уступает территории России (~17,7 млн км²).',
+        en: 'Smaller than Earth’s Moon, Pluto’s total surface area (~17.7 million km²) is roughly comparable to that of Russia.',
+      },
+      {
+        ru: 'Спутник New Horizons улетел дальше в пояс Койпера и в 2019 году впервые сфотографировал древний двойной контактный планетезималь Аррокот.',
+        en: 'After flying past Pluto, New Horizons ventured deeper into the Kuiper Belt to image the ancient contact-binary planetesimal Arrokoth in 2019.',
+      },
+    ],
+  },
+};
+
+export function getBodyDetails(id: CelestialBodyId): CelestialBodyDetails {
+  return PLANET_DETAILS[id];
+}

@@ -10,6 +10,7 @@ import {
 import { getAllUiKeys, getUiStringsDictionary } from '../i18n/translations';
 import { sliderToSpeed, speedToSlider } from '../ui/HudController';
 import { ASTEROID_BELT, getChildrenOfBody, SOLAR_SYSTEM_BODIES } from './solarSystemData';
+import { getBodyDetails } from './planetDetails';
 
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
 
@@ -172,6 +173,8 @@ describe('Solar System Data, Ephemeris & Localization', () => {
     for (const key of getAllUiKeys()) {
       expect(dict[key].ru.trim().length).toBeGreaterThan(0);
       expect(dict[key].en.trim().length).toBeGreaterThan(0);
+      expect(dict[key].ru).not.toMatch(/quest/i);
+      expect(dict[key].en).not.toMatch(/quest/i);
     }
 
     expect(sliderToSpeed(0)).toBeCloseTo(0.1, 2);
@@ -179,5 +182,24 @@ describe('Solar System Data, Ephemeris & Localization', () => {
     const roundTrip = sliderToSpeed(speedToSlider(5));
     expect(roundTrip).toBeGreaterThan(4.7);
     expect(roundTrip).toBeLessThan(5.3);
+  });
+
+  it('provides detailed encyclopedia sections and 3+ facts in RU and EN for all 16 bodies', () => {
+    for (const body of SOLAR_SYSTEM_BODIES) {
+      const details = getBodyDetails(body.id);
+      expect(details.overview.ru.trim().length).toBeGreaterThan(30);
+      expect(details.overview.en.trim().length).toBeGreaterThan(30);
+      expect(details.atmosphere.ru.trim().length).toBeGreaterThan(20);
+      expect(details.atmosphere.en.trim().length).toBeGreaterThan(20);
+      expect(details.structure.ru.trim().length).toBeGreaterThan(20);
+      expect(details.structure.en.trim().length).toBeGreaterThan(20);
+      expect(details.exploration.ru.trim().length).toBeGreaterThan(20);
+      expect(details.exploration.en.trim().length).toBeGreaterThan(20);
+      expect(details.facts.length).toBeGreaterThanOrEqual(3);
+      for (const fact of details.facts) {
+        expect(fact.ru.trim().length).toBeGreaterThan(15);
+        expect(fact.en.trim().length).toBeGreaterThan(15);
+      }
+    }
   });
 });

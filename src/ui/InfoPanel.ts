@@ -1,3 +1,4 @@
+import { getBodyDetails } from '../data/planetDetails';
 import {
   getBodyById,
   getChildrenOfBody,
@@ -19,6 +20,7 @@ export class InfoPanel {
   private readonly callbacks: InfoPanelCallbacks;
   private currentBody: CelestialBodyData | null = null;
   private sheetState: MobileSheetState = 'compact';
+  private detailsOpen = false;
 
   private touchStartX = 0;
   private touchStartY = 0;
@@ -137,6 +139,7 @@ export class InfoPanel {
   private syncSheetClasses(): void {
     this.panelEl.classList.toggle('is-expanded', this.sheetState === 'expanded');
     this.panelEl.classList.toggle('is-minimized', this.sheetState === 'minimized');
+    this.panelEl.classList.toggle('is-details-open', this.detailsOpen);
     const btn = this.panelEl.querySelector<HTMLButtonElement>('.info-expand-btn');
     if (btn) {
       btn.textContent =
@@ -148,9 +151,13 @@ export class InfoPanel {
 
   show(body: CelestialBodyData): void {
     const wasOpen = this.panelEl.classList.contains('is-open');
+    const isNewBody = this.currentBody?.id !== body.id;
     this.currentBody = body;
     if (!wasOpen) {
       this.sheetState = 'compact';
+    }
+    if (!wasOpen || isNewBody) {
+      this.detailsOpen = false;
     }
     this.resetDragVisuals();
     this.render();
@@ -161,8 +168,9 @@ export class InfoPanel {
 
   hide(): void {
     this.currentBody = null;
+    this.detailsOpen = false;
     this.resetDragVisuals();
-    this.panelEl.classList.remove('is-open', 'is-expanded', 'is-minimized');
+    this.panelEl.classList.remove('is-open', 'is-expanded', 'is-minimized', 'is-details-open');
     this.panelEl.setAttribute('aria-hidden', 'true');
   }
 
@@ -342,11 +350,75 @@ export class InfoPanel {
     factText.textContent = pickText(body.fact, locale);
     factBox.append(factTitle, factText);
 
+    const details = getBodyDetails(body.id);
+
+    const moreBtn = document.createElement('button');
+    moreBtn.type = 'button';
+    moreBtn.className = 'info-more-btn';
+    moreBtn.setAttribute('aria-expanded', String(this.detailsOpen));
+    const moreBtnLabel = document.createElement('span');
+    moreBtnLabel.textContent = this.detailsOpen ? t('hideDetails', locale) : t('moreDetails', locale);
+    const moreBtnArrow = document.createElement('span');
+    moreBtnArrow.className = 'info-more-arrow';
+    moreBtnArrow.setAttribute('aria-hidden', 'true');
+    moreBtnArrow.textContent = this.detailsOpen ? '▴' : '▾';
+    moreBtn.append(moreBtnLabel, moreBtnArrow);
+
+    const detailsSection = document.createElement('div');
+    detailsSection.className = `info-details-section${this.detailsOpen ? '' : ' is-hidden'}`;
+
+    const detailBlocks: Array<{ title: string; text: string }> = [
+      { title: t('detailOverviewTitle', locale), text: pickText(details.overview, locale) },
+      { title: t('detailAtmosphereTitle', locale), text: pickText(details.atmosphere, locale) },
+      { title: t('detailStructureTitle', locale), text: pickText(details.structure, locale) },
+      { title: t('detailExplorationTitle', locale), text: pickText(details.exploration, locale) },
+    ];
+
+    for (const block of detailBlocks) {
+      const card = document.createElement('div');
+      card.className = 'info-detail-block';
+      const title = document.createElement('div');
+      title.className = 'info-detail-title';
+      title.textContent = block.title;
+      const text = document.createElement('p');
+      text.className = 'info-detail-text';
+      text.textContent = block.text;
+      card.append(title, text);
+      detailsSection.appendChild(card);
+    }
+
+    const factsCard = document.createElement('div');
+    factsCard.className = 'info-detail-block';
+    const factsTitle = document.createElement('div');
+    factsTitle.className = 'info-detail-title';
+    factsTitle.textContent = t('detailFactsTitle', locale);
+    const factsList = document.createElement('ul');
+    factsList.className = 'info-facts-list';
+    for (const factItem of details.facts) {
+      const li = document.createElement('li');
+      li.textContent = pickText(factItem, locale);
+      factsList.appendChild(li);
+    }
+    factsCard.append(factsTitle, factsList);
+    detailsSection.appendChild(factsCard);
+
+    moreBtn.addEventListener('click', () => {
+      this.detailsOpen = !this.detailsOpen;
+      this.panelEl.classList.toggle('is-details-open', this.detailsOpen);
+      detailsSection.classList.toggle('is-hidden', !this.detailsOpen);
+      moreBtn.setAttribute('aria-expanded', String(this.detailsOpen));
+      moreBtnLabel.textContent = this.detailsOpen ? t('hideDetails', locale) : t('moreDetails', locale);
+      moreBtnArrow.textContent = this.detailsOpen ? '▴' : '▾';
+      if (this.detailsOpen) {
+        detailsSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    });
+
     const credits = document.createElement('div');
     credits.className = 'info-credits';
     credits.textContent = t('credits', locale);
 
-    bodyWrap.append(factBox, credits);
+    bodyWrap.append(factBox, moreBtn, detailsSection, credits);
 
     // Footer Prev / Next tour navigation
     const footer = document.createElement('div');

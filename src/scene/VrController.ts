@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { getBodyDetails } from '../data/planetDetails';
 import {
   SOLAR_SYSTEM_BODIES,
   type CelestialBodyData,
@@ -33,7 +34,7 @@ export interface VrControllerCallbacks {
 }
 
 interface PanelButtonRect {
-  action: 'prev' | 'pause' | 'overview' | 'next' | 'tour' | 'orbits' | 'labels' | 'help';
+  action: 'prev' | 'pause' | 'overview' | 'next' | 'tour' | 'orbits' | 'labels' | 'help' | 'details';
   x: number;
   y: number;
   w: number;
@@ -59,6 +60,8 @@ interface VrFlyTransition {
   duration: number;
   startRigPos: THREE.Vector3;
   endOffset: THREE.Vector3;
+  startRigYaw: number;
+  deltaRigYaw: number;
   fixedDest?: THREE.Vector3;
 }
 
@@ -69,6 +72,7 @@ const PANEL_ROW2_Y = 616;
 const PANEL_BUTTON_H = 56;
 
 const BUTTON_RECTS: PanelButtonRect[] = [
+  { action: 'details', x: 752, y: 34, w: 224, h: 52 },
   { action: 'prev', x: 48, y: PANEL_ROW1_Y, w: 214, h: PANEL_BUTTON_H },
   { action: 'pause', x: 282, y: PANEL_ROW1_Y, w: 222, h: PANEL_BUTTON_H },
   { action: 'overview', x: 524, y: PANEL_ROW1_Y, w: 222, h: PANEL_BUTTON_H },
@@ -78,6 +82,12 @@ const BUTTON_RECTS: PanelButtonRect[] = [
   { action: 'labels', x: 524, y: PANEL_ROW2_Y, w: 222, h: PANEL_BUTTON_H },
   { action: 'help', x: 766, y: PANEL_ROW2_Y, w: 210, h: PANEL_BUTTON_H },
 ];
+
+function wrapAnglePi(angle: number): number {
+  let a = (angle + Math.PI) % (Math.PI * 2);
+  if (a < 0) a += Math.PI * 2;
+  return a - Math.PI;
+}
 
 const HELP_CANVAS_W = 1024;
 const HELP_CANVAS_H = 720;
@@ -178,6 +188,8 @@ export class VrController {
     duration: 1.2,
     startRigPos: new THREE.Vector3(),
     endOffset: new THREE.Vector3(),
+    startRigYaw: 0,
+    deltaRigYaw: 0,
   };
 
   private focusedTarget: VrBodyTarget | null = null;
@@ -186,6 +198,7 @@ export class VrController {
   private tourActive = false;
   private orbitsEnabled = true;
   private labelsEnabled = true;
+  private vrDetailsMode = false;
   private hoveredButton: PanelButtonRect['action'] | null = null;
   private hoveredHelpClose = false;
   private prevPausePressed = false;
@@ -351,6 +364,7 @@ export class VrController {
     this.flyTransition.active = false;
     this.focusedTarget = null;
     this.infoPanelMesh.visible = false;
+    this.vrDetailsMode = false;
     this.setHelpVisible(false);
     this.labelsGroup.visible = false;
     this.resetButtonStates();
@@ -416,9 +430,55 @@ export class VrController {
     }
   }
 
+  private getHeadPoseInRig(): { localPos: THREE.Vector3; localYaw: number } {
+    this.vrRig.updateMatrixWorld(true);
+    const xrCam = this.renderer.xr.getCamera() as unknown as THREE.Camera;
+
+    const worldPos = new THREE.Vector3();
+    xrCam.getWorldPosition(worldPos);
+    const localPos = this.vrRig.worldToLocal(worldPos);
+    if (!Number.isFinite(localPos.x) || !Number.isFinite(localPos.y) || !Number.isFinite(localPos.z) || localPos.y < 0.2) {
+      localPos.set(0, 1.5, 0);
+    }
+
+    const dir = new THREE.Vector3();
+    xrCam.getWorldDirection(dir);
+    dir.y = 0;
+    let localYaw = 0;
+    if (dir.lengthSq() > 0.0004) {
+      dir.normalize();
+      const worldYaw = Math.atan2(-dir.x, -dir.z);
+      localYaw = wrapAnglePi(worldYaw - this.vrRig.rotation.y);
+    }
+
+    return { localPos, localYaw };
+  }
+
+  private positionPanelRelativeToHead(
+    panel: THREE.Object3D,
+    forwardDist: number,
+    rightOffset: number,
+    yOffset: number,
+    yawTilt: number,
+  ): void {
+    const { localPos, localYaw } = this.getHeadPoseInRig();
+    const fwdX = -Math.sin(localYaw);
+    const fwdZ = -Math.cos(localYaw);
+    const rightX = Math.cos(localYaw);
+    const rightZ = -Math.sin(localYaw);
+
+    panel.position.set(
+      localPos.x + fwdX * forwardDist + rightX * rightOffset,
+      Math.max(0.9, localPos.y + yOffset),
+      localPos.z + fwdZ * forwardDist + rightZ * rightOffset,
+    );
+    panel.rotation.set(-0.06, localYaw + yawTilt, 0);
+  }
+
   private setHelpVisible(visible: boolean): void {
     this.helpPanelMesh.visible = visible;
     if (visible) {
+      this.positionPanelRelativeToHead(this.helpPanelMesh, 2.1, 0, -0.05, 0);
       this.redrawHelpPanel();
     } else {
       this.hoveredHelpClose = false;
@@ -600,73 +660,159 @@ export class VrController {
     // Name
     ctx.font = '700 44px Inter, Segoe UI, system-ui, sans-serif';
     ctx.fillStyle = '#f2f6ff';
-    ctx.fillText(pickText(body.name, locale), 48, 108);
+    ctx.fillText(pickText(body.name, locale), 48, 108, 680);
 
-    // Description
-    ctx.font = '400 22px Inter, Segoe UI, system-ui, sans-serif';
-    ctx.fillStyle = '#d4e0fa';
-    const descLines = wrapTextLines(ctx, pickText(body.description, locale), PANEL_CANVAS_W - 96, 3);
-    descLines.forEach((line, idx) => {
-      ctx.fillText(line, 48, 158 + idx * 30);
-    });
+    if (this.vrDetailsMode) {
+      const details = getBodyDetails(body.id);
 
-    // 6 Stats Grid (3 cols x 2 rows)
-    const stats = [
-      { label: t('statDiameter', locale), value: pickText(body.stats.diameter, locale) },
-      { label: t('statDistance', locale), value: pickText(body.stats.distance, locale) },
-      { label: t('statOrbitalPeriod', locale), value: pickText(body.stats.orbitalPeriod, locale) },
-      { label: t('statRotationPeriod', locale), value: pickText(body.stats.rotationPeriod, locale) },
-      { label: t('statTemperature', locale), value: pickText(body.stats.temperature, locale) },
-      { label: t('statMoons', locale), value: pickText(body.stats.moons, locale) },
-    ];
-
-    const colW = 296;
-    const rowH = 74;
-    stats.forEach((st, idx) => {
-      const col = idx % 3;
-      const row = Math.floor(idx / 3);
-      const sx = 48 + col * (colW + 20);
-      const sy = 258 + row * (rowH + 14);
-
-      drawRoundedRect(ctx, sx, sy, colW, rowH, 14);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+      // Detailed Overview box
+      drawRoundedRect(ctx, 48, 142, PANEL_CANVAS_W - 96, 104, 14);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
       ctx.fill();
       ctx.strokeStyle = 'rgba(145, 178, 255, 0.16)';
       ctx.lineWidth = 1.5;
       ctx.stroke();
 
-      ctx.font = '600 15px Inter, Segoe UI, system-ui, sans-serif';
-      ctx.fillStyle = '#8598c2';
-      ctx.fillText(st.label.toUpperCase(), sx + 16, sy + 24, colW - 32);
+      ctx.font = '700 14px Inter, Segoe UI, system-ui, sans-serif';
+      ctx.fillStyle = body.accentColor;
+      ctx.fillText(t('detailOverviewTitle', locale).toUpperCase(), 64, 160);
 
-      ctx.font = '600 20px Inter, Segoe UI, system-ui, sans-serif';
-      ctx.fillStyle = '#eef4ff';
-      ctx.fillText(st.value, sx + 16, sy + 52, colW - 32);
-    });
+      ctx.font = '400 17.5px Inter, Segoe UI, system-ui, sans-serif';
+      ctx.fillStyle = '#d6e2fc';
+      const ovLines = wrapTextLines(ctx, pickText(details.overview, locale), PANEL_CANVAS_W - 128, 3);
+      ovLines.forEach((line, idx) => {
+        ctx.fillText(line, 64, 184 + idx * 22);
+      });
 
-    // Cosmic fact box
-    drawRoundedRect(ctx, 48, 434, PANEL_CANVAS_W - 96, 86, 16);
-    ctx.fillStyle = 'rgba(122, 167, 255, 0.1)';
-    ctx.fill();
+      // Atmosphere & Internal Structure side by side
+      const midCards = [
+        { title: t('detailAtmosphereTitle', locale), text: pickText(details.atmosphere, locale) },
+        { title: t('detailStructureTitle', locale), text: pickText(details.structure, locale) },
+      ];
+      const halfW = 454;
+      midCards.forEach((card, cIdx) => {
+        const cx = 48 + cIdx * (halfW + 20);
+        const cy = 254;
+        drawRoundedRect(ctx, cx, cy, halfW, 116, 14);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(145, 178, 255, 0.16)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
 
-    ctx.font = '700 16px Inter, Segoe UI, system-ui, sans-serif';
-    ctx.fillStyle = body.accentColor;
-    ctx.fillText(t('factTitle', locale).toUpperCase(), 68, 458);
+        ctx.font = '700 13.5px Inter, Segoe UI, system-ui, sans-serif';
+        ctx.fillStyle = body.accentColor;
+        ctx.fillText(card.title.toUpperCase(), cx + 16, cy + 18, halfW - 32);
 
-    ctx.font = '400 19px Inter, Segoe UI, system-ui, sans-serif';
-    ctx.fillStyle = '#dce7ff';
-    const factLines = wrapTextLines(ctx, pickText(body.fact, locale), PANEL_CANVAS_W - 136, 2);
-    factLines.forEach((line, idx) => {
-      ctx.fillText(line, 68, 484 + idx * 24);
-    });
+        ctx.font = '400 16px Inter, Segoe UI, system-ui, sans-serif';
+        ctx.fillStyle = '#d4e0fa';
+        const lines = wrapTextLines(ctx, card.text, halfW - 32, 4);
+        lines.forEach((line, lIdx) => {
+          ctx.fillText(line, cx + 16, cy + 40 + lIdx * 20);
+        });
+      });
 
-    // Bottom 2 rows of 4 interactive buttons
+      // Exploration Missions
+      drawRoundedRect(ctx, 48, 378, PANEL_CANVAS_W - 96, 64, 14);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(145, 178, 255, 0.16)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.font = '700 13.5px Inter, Segoe UI, system-ui, sans-serif';
+      ctx.fillStyle = body.accentColor;
+      ctx.fillText(t('detailExplorationTitle', locale).toUpperCase(), 64, 395);
+
+      ctx.font = '400 15.5px Inter, Segoe UI, system-ui, sans-serif';
+      ctx.fillStyle = '#d6e2fc';
+      const expLines = wrapTextLines(ctx, pickText(details.exploration, locale), PANEL_CANVAS_W - 128, 2);
+      expLines.forEach((line, idx) => {
+        ctx.fillText(line, 64, 415 + idx * 18);
+      });
+
+      // Extra Fascinating Facts
+      drawRoundedRect(ctx, 48, 450, PANEL_CANVAS_W - 96, 84, 14);
+      ctx.fillStyle = 'rgba(122, 167, 255, 0.1)';
+      ctx.fill();
+
+      ctx.font = '700 13.5px Inter, Segoe UI, system-ui, sans-serif';
+      ctx.fillStyle = body.accentColor;
+      ctx.fillText(t('detailFactsTitle', locale).toUpperCase(), 64, 466);
+
+      ctx.font = '400 15px Inter, Segoe UI, system-ui, sans-serif';
+      ctx.fillStyle = '#e0ebff';
+      details.facts.slice(0, 3).forEach((factItem, idx) => {
+        ctx.fillText(`• ${pickText(factItem, locale)}`, 64, 486 + idx * 19, PANEL_CANVAS_W - 128);
+      });
+    } else {
+      // Description
+      ctx.font = '400 22px Inter, Segoe UI, system-ui, sans-serif';
+      ctx.fillStyle = '#d4e0fa';
+      const descLines = wrapTextLines(ctx, pickText(body.description, locale), PANEL_CANVAS_W - 96, 3);
+      descLines.forEach((line, idx) => {
+        ctx.fillText(line, 48, 158 + idx * 30);
+      });
+
+      // 6 Stats Grid (3 cols x 2 rows)
+      const stats = [
+        { label: t('statDiameter', locale), value: pickText(body.stats.diameter, locale) },
+        { label: t('statDistance', locale), value: pickText(body.stats.distance, locale) },
+        { label: t('statOrbitalPeriod', locale), value: pickText(body.stats.orbitalPeriod, locale) },
+        { label: t('statRotationPeriod', locale), value: pickText(body.stats.rotationPeriod, locale) },
+        { label: t('statTemperature', locale), value: pickText(body.stats.temperature, locale) },
+        { label: t('statMoons', locale), value: pickText(body.stats.moons, locale) },
+      ];
+
+      const colW = 296;
+      const rowH = 74;
+      stats.forEach((st, idx) => {
+        const col = idx % 3;
+        const row = Math.floor(idx / 3);
+        const sx = 48 + col * (colW + 20);
+        const sy = 258 + row * (rowH + 14);
+
+        drawRoundedRect(ctx, sx, sy, colW, rowH, 14);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(145, 178, 255, 0.16)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.font = '600 15px Inter, Segoe UI, system-ui, sans-serif';
+        ctx.fillStyle = '#8598c2';
+        ctx.fillText(st.label.toUpperCase(), sx + 16, sy + 24, colW - 32);
+
+        ctx.font = '600 20px Inter, Segoe UI, system-ui, sans-serif';
+        ctx.fillStyle = '#eef4ff';
+        ctx.fillText(st.value, sx + 16, sy + 52, colW - 32);
+      });
+
+      // Cosmic fact box
+      drawRoundedRect(ctx, 48, 434, PANEL_CANVAS_W - 96, 86, 16);
+      ctx.fillStyle = 'rgba(122, 167, 255, 0.1)';
+      ctx.fill();
+
+      ctx.font = '700 16px Inter, Segoe UI, system-ui, sans-serif';
+      ctx.fillStyle = body.accentColor;
+      ctx.fillText(t('factTitle', locale).toUpperCase(), 68, 458);
+
+      ctx.font = '400 19px Inter, Segoe UI, system-ui, sans-serif';
+      ctx.fillStyle = '#dce7ff';
+      const factLines = wrapTextLines(ctx, pickText(body.fact, locale), PANEL_CANVAS_W - 136, 2);
+      factLines.forEach((line, idx) => {
+        ctx.fillText(line, 68, 484 + idx * 24);
+      });
+    }
+
+    // Header details toggle + Bottom 2 rows of 4 interactive buttons
     const currentIdx = SOLAR_SYSTEM_BODIES.findIndex((b) => b.id === body.id);
     const prevBody =
       SOLAR_SYSTEM_BODIES[(currentIdx - 1 + SOLAR_SYSTEM_BODIES.length) % SOLAR_SYSTEM_BODIES.length];
     const nextBody = SOLAR_SYSTEM_BODIES[(currentIdx + 1) % SOLAR_SYSTEM_BODIES.length];
 
     const buttonLabels: Record<PanelButtonRect['action'], string> = {
+      details: this.vrDetailsMode ? t('vrBriefBtn', locale) : `${t('moreDetails', locale)} ▾`,
       prev: `← ${pickText(prevBody.name, locale)}`,
       pause: this.isPaused ? t('play', locale) : t('pause', locale),
       overview: t('overview', locale),
@@ -678,6 +824,7 @@ export class VrController {
     };
 
     const activeButtons: Partial<Record<PanelButtonRect['action'], boolean>> = {
+      details: this.vrDetailsMode,
       tour: this.tourActive,
       orbits: this.orbitsEnabled,
       labels: this.labelsEnabled,
@@ -736,15 +883,29 @@ export class VrController {
   focusBodyInVr(id: CelestialBodyId | null): void {
     if (!this.isPresenting()) return;
 
+    const { localPos, localYaw } = this.getHeadPoseInRig();
+
     if (id === null) {
       this.focusedTarget = null;
       this.currentPanelBody = null;
+      this.vrDetailsMode = false;
       this.infoPanelMesh.visible = false;
+
+      const desiredWorldYaw = 0;
+      const targetRigYaw = desiredWorldYaw - localYaw;
+      const deltaRigYaw = wrapAnglePi(targetRigYaw - this.vrRig.rotation.y);
+      const endRigYaw = this.vrRig.rotation.y + deltaRigYaw;
+
+      const rx = localPos.x * Math.cos(endRigYaw) + localPos.z * Math.sin(endRigYaw);
+      const rz = -localPos.x * Math.sin(endRigYaw) + localPos.z * Math.cos(endRigYaw);
+
       this.flyTransition.active = true;
       this.flyTransition.elapsed = 0;
       this.flyTransition.duration = 1.25;
       this.flyTransition.startRigPos.copy(this.vrRig.position);
-      this.flyTransition.fixedDest = new THREE.Vector3(0, 14, 42);
+      this.flyTransition.startRigYaw = this.vrRig.rotation.y;
+      this.flyTransition.deltaRigYaw = deltaRigYaw;
+      this.flyTransition.fixedDest = new THREE.Vector3(0 - rx, 15.5 - localPos.y, 42 - rz);
       return;
     }
 
@@ -753,6 +914,8 @@ export class VrController {
 
     this.focusedTarget = target;
     this.currentPanelBody = target.data;
+    this.vrDetailsMode = false;
+    this.positionPanelRelativeToHead(this.infoPanelMesh, 2.55, 1.48, -0.08, -0.45);
     this.infoPanelMesh.visible = true;
     this.redrawInfoPanel();
 
@@ -762,28 +925,39 @@ export class VrController {
     const { visualRadius, id: bodyId } = target.data;
     const dist = Math.max(visualRadius * (bodyId === 'saturn' ? 4.8 : 3.6), 2.3);
 
-    const radialDir =
-      this.currentFocusPos.lengthSq() > 0.01
-        ? this.currentFocusPos.clone().normalize()
-        : new THREE.Vector3(0, 0, 1);
+    let desiredEyeOffset: THREE.Vector3;
+    if (this.currentFocusPos.lengthSq() > 0.01) {
+      const sunDir = this.currentFocusPos.clone().negate().normalize();
+      const sideDir = new THREE.Vector3(-sunDir.z, 0, sunDir.x).normalize();
+      desiredEyeOffset = sunDir
+        .multiplyScalar(0.55)
+        .addScaledVector(sideDir, 0.82)
+        .add(new THREE.Vector3(0, 0.14, 0))
+        .normalize()
+        .multiplyScalar(dist);
+    } else {
+      desiredEyeOffset = new THREE.Vector3(0, 0.12, 1).normalize().multiplyScalar(dist);
+    }
 
-    // Approach from sunlit side + slightly elevated so the planet fills the front field cleanly
-    const sideDir = new THREE.Vector3(-radialDir.z, 0, radialDir.x).normalize();
-    const offset = radialDir
-      .multiplyScalar(0.35)
-      .addScaledVector(sideDir, 0.78)
-      .add(new THREE.Vector3(0, 0.25, 0))
-      .normalize()
-      .multiplyScalar(dist);
+    const desiredWorldYaw = Math.atan2(desiredEyeOffset.x, desiredEyeOffset.z);
+    const targetRigYaw = desiredWorldYaw - localYaw;
+    const deltaRigYaw = wrapAnglePi(targetRigYaw - this.vrRig.rotation.y);
+    const endRigYaw = this.vrRig.rotation.y + deltaRigYaw;
 
-    // Adjust downward by ~1.35m for eye height inside local-floor rig
-    offset.y -= 1.2;
+    const rx = localPos.x * Math.cos(endRigYaw) + localPos.z * Math.sin(endRigYaw);
+    const rz = -localPos.x * Math.sin(endRigYaw) + localPos.z * Math.cos(endRigYaw);
 
     this.flyTransition.active = true;
     this.flyTransition.elapsed = 0;
     this.flyTransition.duration = 1.2;
     this.flyTransition.startRigPos.copy(this.vrRig.position);
-    this.flyTransition.endOffset.copy(offset);
+    this.flyTransition.startRigYaw = this.vrRig.rotation.y;
+    this.flyTransition.deltaRigYaw = deltaRigYaw;
+    this.flyTransition.endOffset.set(
+      desiredEyeOffset.x - rx,
+      desiredEyeOffset.y - localPos.y,
+      desiredEyeOffset.z - rz,
+    );
     this.flyTransition.fixedDest = undefined;
   }
 
@@ -828,6 +1002,11 @@ export class VrController {
   }
 
   private handlePanelAction(action: PanelButtonRect['action'], currentId: CelestialBodyId): void {
+    if (action === 'details') {
+      this.vrDetailsMode = !this.vrDetailsMode;
+      this.redrawInfoPanel();
+      return;
+    }
     if (action === 'pause') {
       const nextPaused = this.callbacks.onTogglePause();
       this.setPausedState(nextPaused);
@@ -1063,6 +1242,7 @@ export class VrController {
         : (this.flyTransition.fixedDest ?? new THREE.Vector3(0, 14, 42));
 
       this.vrRig.position.lerpVectors(this.flyTransition.startRigPos, destPos, tEase);
+      this.vrRig.rotation.y = this.flyTransition.startRigYaw + this.flyTransition.deltaRigYaw * tEase;
 
       if (this.focusedTarget) {
         this.prevFocusPos.copy(this.currentFocusPos);
