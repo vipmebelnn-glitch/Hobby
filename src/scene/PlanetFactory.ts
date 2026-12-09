@@ -476,6 +476,7 @@ export function createPlanetInstance(
 
 export interface AsteroidBeltHandle {
   mesh: THREE.InstancedMesh;
+  setBounds: (innerRadius: number, outerRadius: number) => void;
   update: (deltaTime: number, paused: boolean, simSpeed: number) => void;
   dispose: () => void;
 }
@@ -493,38 +494,54 @@ export function createAsteroidBelt(isMobile: boolean): AsteroidBeltHandle {
   const dummy = new THREE.Object3D();
   const color = new THREE.Color();
 
-  for (let i = 0; i < count; i++) {
-    const angle = Math.random() * Math.PI * 2;
-    const radius =
-      ASTEROID_BELT.innerRadius +
-      Math.random() * (ASTEROID_BELT.outerRadius - ASTEROID_BELT.innerRadius);
-    const y = (Math.random() - 0.5) * ASTEROID_BELT.verticalSpread * 2;
+  const angles = new Float32Array(count);
+  const rNorms = new Float32Array(count);
+  const ys = new Float32Array(count);
+  const rotX = new Float32Array(count);
+  const rotY = new Float32Array(count);
+  const rotZ = new Float32Array(count);
+  const scaleX = new Float32Array(count);
+  const scaleY = new Float32Array(count);
+  const scaleZ = new Float32Array(count);
 
-    dummy.position.set(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
-    dummy.rotation.set(
-      Math.random() * Math.PI,
-      Math.random() * Math.PI,
-      Math.random() * Math.PI,
-    );
+  for (let i = 0; i < count; i++) {
+    angles[i] = Math.random() * Math.PI * 2;
+    rNorms[i] = Math.random();
+    ys[i] = (Math.random() - 0.5) * ASTEROID_BELT.verticalSpread * 2;
+    rotX[i] = Math.random() * Math.PI;
+    rotY[i] = Math.random() * Math.PI;
+    rotZ[i] = Math.random() * Math.PI;
+
     const scale = 0.055 + Math.pow(Math.random(), 2.2) * 0.19;
-    dummy.scale.set(
-      scale * (0.7 + Math.random() * 0.6),
-      scale * (0.6 + Math.random() * 0.5),
-      scale * (0.7 + Math.random() * 0.6),
-    );
-    dummy.updateMatrix();
-    instanced.setMatrixAt(i, dummy.matrix);
+    scaleX[i] = scale * (0.7 + Math.random() * 0.6);
+    scaleY[i] = scale * (0.6 + Math.random() * 0.5);
+    scaleZ[i] = scale * (0.7 + Math.random() * 0.6);
 
     const shade = 0.55 + Math.random() * 0.45;
     color.setRGB(0.62 * shade, 0.58 * shade, 0.53 * shade);
     instanced.setColorAt(i, color);
   }
 
-  instanced.instanceMatrix.needsUpdate = true;
+  const applyBounds = (innerRadius: number, outerRadius: number): void => {
+    const span = outerRadius - innerRadius;
+    for (let i = 0; i < count; i++) {
+      const radius = innerRadius + rNorms[i] * span;
+      dummy.position.set(Math.cos(angles[i]) * radius, ys[i], Math.sin(angles[i]) * radius);
+      dummy.rotation.set(rotX[i], rotY[i], rotZ[i]);
+      dummy.scale.set(scaleX[i], scaleY[i], scaleZ[i]);
+      dummy.updateMatrix();
+      instanced.setMatrixAt(i, dummy.matrix);
+    }
+    instanced.instanceMatrix.needsUpdate = true;
+    instanced.computeBoundingSphere();
+  };
+
+  applyBounds(ASTEROID_BELT.innerRadius, ASTEROID_BELT.outerRadius);
   if (instanced.instanceColor) instanced.instanceColor.needsUpdate = true;
 
   return {
     mesh: instanced,
+    setBounds: applyBounds,
     update(deltaTime, paused, simSpeed) {
       if (!paused) {
         instanced.rotation.y += 0.03 * simSpeed * deltaTime;

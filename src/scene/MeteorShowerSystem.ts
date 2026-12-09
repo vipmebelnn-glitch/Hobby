@@ -43,6 +43,8 @@ export class MeteorShowerSystem {
 
       const line = new THREE.Line(geo, mat);
       line.visible = false;
+      line.renderOrder = -975;
+      line.frustumCulled = false;
       this.group.add(line);
 
       this.meteors.push({
@@ -57,13 +59,14 @@ export class MeteorShowerSystem {
         length: 26,
       });
     }
+    this.group.scale.setScalar(6.0);
   }
 
   private spawnOne(): void {
     const slot = this.meteors.find((m) => !m.active);
     if (!slot) return;
 
-    const radius = 340 + Math.random() * 200;
+    const radius = 700 + Math.random() * 140;
     const theta = Math.random() * Math.PI * 2;
     const phi = Math.acos(2 * Math.random() - 1);
 

@@ -21,7 +21,7 @@ const STAR_VERTEX_SHADER = /* glsl */ `
     vColor = color;
     vTwinkle = 0.68 + 0.32 * sin(uTime * 0.9 + aPhase);
     vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-    gl_PointSize = clamp(aSize * uPixelRatio * (380.0 / -mvPosition.z), 1.0, 9.0);
+    gl_PointSize = clamp(aSize * uPixelRatio * (2470.0 / -mvPosition.z), 1.0, 9.0);
     gl_Position = projectionMatrix * mvPosition;
   }
 `;
@@ -61,6 +61,8 @@ export function createSkyboxAndStars(
   const skyMesh = new THREE.Mesh(skyGeo, skyMat);
   skyMesh.rotation.z = THREE.MathUtils.degToRad(60.2);
   skyMesh.rotation.x = THREE.MathUtils.degToRad(22);
+  skyMesh.renderOrder = -1000;
+  skyMesh.frustumCulled = false;
   group.add(skyMesh);
 
   // 2. 3D spectral twinkling starfield
@@ -82,7 +84,7 @@ export function createSkyboxAndStars(
     const v = Math.random();
     const theta = 2 * Math.PI * u;
     const phi = Math.acos(2 * v - 1);
-    const radius = 340 + Math.random() * 480;
+    const radius = 660 + Math.random() * 210;
 
     positions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
     positions[i * 3 + 1] = radius * Math.sin(phi) * Math.sin(theta);
@@ -118,6 +120,9 @@ export function createSkyboxAndStars(
   });
 
   const starsPoints = new THREE.Points(starsGeo, starsMat);
+  starsPoints.renderOrder = -990;
+  starsPoints.frustumCulled = false;
+  group.scale.setScalar(6.5);
   group.add(starsPoints);
 
   return {

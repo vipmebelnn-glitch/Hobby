@@ -118,6 +118,48 @@ export const ASTEROID_BELT = {
   verticalSpread: 1.4,
 } as const;
 
+// Real semi-major axes in Astronomical Units (1 AU = Earth–Sun mean distance)
+export const REAL_ORBIT_AU: Partial<Record<CelestialBodyId, number>> = {
+  mercury: 0.387,
+  venus: 0.723,
+  earth: 1.0,
+  mars: 1.524,
+  jupiter: 5.204,
+  saturn: 9.583,
+  uranus: 19.201,
+  neptune: 30.047,
+  pluto: 39.482,
+  voyager1: 44.0,
+};
+
+// 35 scene units per 1 AU keeps Mercury (13.55) > compact (13.0) while preserving exact real AU ratios at 100%
+export const SCENE_UNITS_PER_AU = 35.0;
+
+export function getScaledOrbitRadius(body: CelestialBodyData, scale0to1: number): number {
+  if (body.parentId || body.orbitRadius <= 0 || body.isComet) {
+    return body.orbitRadius;
+  }
+  const realAu = REAL_ORBIT_AU[body.id];
+  if (realAu === undefined) {
+    return body.orbitRadius;
+  }
+  const t = Math.min(1, Math.max(0, scale0to1));
+  const eased = Math.pow(t, 1.45);
+  const realRadius = realAu * SCENE_UNITS_PER_AU;
+  return body.orbitRadius + (realRadius - body.orbitRadius) * eased;
+}
+
+export function getScaledAsteroidBeltBounds(scale0to1: number): { inner: number; outer: number } {
+  const t = Math.min(1, Math.max(0, scale0to1));
+  const eased = Math.pow(t, 1.45);
+  const realInner = 2.2 * SCENE_UNITS_PER_AU;
+  const realOuter = 3.2 * SCENE_UNITS_PER_AU;
+  return {
+    inner: ASTEROID_BELT.innerRadius + (realInner - ASTEROID_BELT.innerRadius) * eased,
+    outer: ASTEROID_BELT.outerRadius + (realOuter - ASTEROID_BELT.outerRadius) * eased,
+  };
+}
+
 export const PRIMARY_STRIP_IDS: CelestialBodyId[] = [
   'sun',
   'mercury',

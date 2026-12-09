@@ -273,6 +273,26 @@
             <span class="planetarium-dot" aria-hidden="true"></span>
           </button>
         </div>
+        <div class="planetarium-slider-card">
+          <div class="planetarium-slider-head">
+            <label id="label-orbit-scale" class="popover-sublabel" for="orbit-scale-slider">Масштаб орбит</label>
+            <span id="orbit-scale-badge" class="orbit-scale-badge">Компактные</span>
+          </div>
+          <input
+            id="orbit-scale-slider"
+            class="volume-slider orbit-scale-slider"
+            type="range"
+            min="0"
+            max="100"
+            step="1"
+            value="0"
+            aria-label="Масштаб орбит"
+          />
+          <div class="planetarium-slider-ticks">
+            <span id="label-orbit-min">Компактные</span>
+            <span id="label-orbit-real">Реальные (1:1)</span>
+          </div>
+        </div>
         <div class="popover-presets">
           <button type="button" id="btn-eclipse-solar" class="popover-chip">Солнечное затмение (2026)</button>
           <button type="button" id="btn-eclipse-lunar" class="popover-chip">Лунное затмение (2026)</button>

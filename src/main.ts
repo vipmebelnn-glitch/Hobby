@@ -37,6 +37,7 @@ interface SolarAppDebugApi {
     labelsVisible: boolean;
     constellationsVisible: boolean;
     comparisonMode: boolean;
+    orbitScale: number;
     quizActive: boolean;
     tourActive: boolean;
     inVr: boolean;
@@ -45,6 +46,7 @@ interface SolarAppDebugApi {
     locale: Locale;
   };
   selectBody: (id: CelestialBodyId | null) => void;
+  setOrbitScale: (scale0to1: number) => void;
   setSimDate: (isoDate: string) => void;
   toggleTour: () => boolean;
   getAudioState: () => CosmicAmbientState;
@@ -225,6 +227,13 @@ function bootstrap(): void {
     },
     onToggleVoiceTour: () => {
       return voice.toggleAutoTourEnabled();
+    },
+    onOrbitScaleChange: (scale0to1) => {
+      if (scene?.getComparisonMode()) {
+        scene.setComparisonMode(false);
+        hud.setCompareUI(false);
+      }
+      scene?.setOrbitScale(scale0to1);
     },
     onTriggerEclipse: (type) => {
       tour.stop();
@@ -439,6 +448,7 @@ function bootstrap(): void {
       labelsVisible: labels.isVisible(),
       constellationsVisible: activeScene.getConstellationsVisible(),
       comparisonMode: activeScene.getComparisonMode(),
+      orbitScale: activeScene.getOrbitScale(),
       quizActive: quiz.isActive(),
       tourActive: tour.isActive(),
       inVr: activeScene.isInVr(),
@@ -450,6 +460,14 @@ function bootstrap(): void {
       if (id === null || getBodyById(id)) {
         selectBodyManual(id);
       }
+    },
+    setOrbitScale: (scale0to1) => {
+      if (activeScene.getComparisonMode()) {
+        activeScene.setComparisonMode(false);
+        hud.setCompareUI(false);
+      }
+      activeScene.setOrbitScale(scale0to1);
+      hud.setOrbitScaleUI(activeScene.getOrbitScale());
     },
     setSimDate: (isoDate) => {
       const parsed = new Date(`${isoDate}T12:00:00Z`);

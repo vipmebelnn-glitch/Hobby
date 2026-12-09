@@ -26,6 +26,7 @@ export class CameraController {
   private readonly camera: THREE.PerspectiveCamera;
   private readonly controls: OrbitControls;
   private focused: FocusTarget | null = null;
+  private overviewScale = 1;
   private readonly prevFocusPos = new THREE.Vector3();
   private readonly currentFocusPos = new THREE.Vector3();
   private readonly deltaVec = new THREE.Vector3();
@@ -53,7 +54,28 @@ export class CameraController {
 
   private getOverviewPosition(): THREE.Vector3 {
     const isNarrowPortrait = this.camera.aspect < 0.85;
-    return isNarrowPortrait ? new THREE.Vector3(0, 96, 198) : new THREE.Vector3(0, 66, 144);
+    const base = isNarrowPortrait ? new THREE.Vector3(0, 96, 198) : new THREE.Vector3(0, 66, 144);
+    return base.multiplyScalar(this.overviewScale);
+  }
+
+  setOverviewScale(nextScale: number): void {
+    const clamped = Math.max(1, nextScale);
+    const prevScale = this.overviewScale;
+    this.overviewScale = clamped;
+    if (!this.focused && !this.transition.active && prevScale > 0) {
+      const ratio = clamped / prevScale;
+      const offset = this.camera.position.clone().sub(this.controls.target);
+      const nextLen = THREE.MathUtils.clamp(
+        offset.length() * ratio,
+        this.controls.minDistance,
+        this.controls.maxDistance,
+      );
+      if (offset.lengthSq() > 0.0001) {
+        offset.setLength(nextLen);
+        this.camera.position.copy(this.controls.target).add(offset);
+        this.controls.update();
+      }
+    }
   }
 
   applyImmediateOverview(): void {

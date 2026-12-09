@@ -20,6 +20,7 @@ export interface HudCallbacks {
   onToggleCompare: () => boolean;
   onToggleQuiz: () => boolean;
   onToggleVoiceTour: () => boolean;
+  onOrbitScaleChange: (scale0to1: number) => void;
   onTriggerEclipse: (type: 'solar' | 'lunar') => void;
   onToggleSound: () => Promise<boolean>;
   onVolumeChange: (volume: number) => void;
@@ -105,6 +106,11 @@ export class HudController {
   private readonly labelQuizEl = document.getElementById('label-quiz')!;
   private readonly voiceTourBtn = document.getElementById('btn-mode-voice-tour') as HTMLButtonElement;
   private readonly labelVoiceTourEl = document.getElementById('label-voice-tour')!;
+  private readonly labelOrbitScaleEl = document.getElementById('label-orbit-scale')!;
+  private readonly orbitScaleBadgeEl = document.getElementById('orbit-scale-badge')!;
+  private readonly orbitScaleSlider = document.getElementById('orbit-scale-slider') as HTMLInputElement;
+  private readonly labelOrbitMinEl = document.getElementById('label-orbit-min')!;
+  private readonly labelOrbitRealEl = document.getElementById('label-orbit-real')!;
   private readonly solarEclipseBtn = document.getElementById('btn-eclipse-solar') as HTMLButtonElement;
   private readonly lunarEclipseBtn = document.getElementById('btn-eclipse-lunar') as HTMLButtonElement;
   private readonly dateSolarEclipseBtn = document.getElementById('btn-date-solar-eclipse') as HTMLButtonElement;
@@ -257,6 +263,12 @@ export class HudController {
 
     this.voiceTourBtn.addEventListener('click', () => {
       this.setVoiceTourUI(this.callbacks.onToggleVoiceTour());
+    });
+
+    this.orbitScaleSlider.addEventListener('input', () => {
+      const scale0to1 = Math.min(1, Math.max(0, Number(this.orbitScaleSlider.value) / 100));
+      this.setOrbitScaleUI(scale0to1);
+      this.callbacks.onOrbitScaleChange(scale0to1);
     });
 
     this.solarEclipseBtn.addEventListener('click', () => {
@@ -575,6 +587,20 @@ export class HudController {
     this.quizBtn.setAttribute('aria-pressed', String(active));
   }
 
+  setOrbitScaleUI(scale0to1: number): void {
+    const clamped = Math.min(1, Math.max(0, scale0to1));
+    const pct = Math.round(clamped * 100);
+    this.orbitScaleSlider.value = String(pct);
+    const locale = getLocale();
+    if (pct <= 0) {
+      this.orbitScaleBadgeEl.textContent = t('orbitScaleCompact', locale);
+    } else if (pct >= 100) {
+      this.orbitScaleBadgeEl.textContent = t('orbitScaleReal', locale);
+    } else {
+      this.orbitScaleBadgeEl.textContent = `${pct}%`;
+    }
+  }
+
   setVoiceTourUI(active: boolean): void {
     this.voiceTourBtn.classList.toggle('is-active', active);
     this.voiceTourBtn.setAttribute('aria-pressed', String(active));
@@ -719,6 +745,11 @@ export class HudController {
     this.labelQuizEl.textContent = t('quiz', locale);
     this.quizBtn.title = `${t('quiz', locale)} (Q)`;
     this.labelVoiceTourEl.textContent = t('voiceAutoTour', locale);
+    this.labelOrbitScaleEl.textContent = t('orbitScaleTitle', locale);
+    this.orbitScaleSlider.setAttribute('aria-label', t('orbitScaleTitle', locale));
+    this.labelOrbitMinEl.textContent = t('orbitScaleCompact', locale);
+    this.labelOrbitRealEl.textContent = t('orbitScaleReal', locale);
+    this.setOrbitScaleUI(Number(this.orbitScaleSlider.value) / 100);
     this.solarEclipseBtn.textContent = `🌑 ${t('solarEclipse', locale)}`;
     this.lunarEclipseBtn.textContent = `🌕 ${t('lunarEclipse', locale)}`;
     this.dateSolarEclipseBtn.textContent = t('solarEclipse', locale);

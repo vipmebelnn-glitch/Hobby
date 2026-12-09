@@ -3,6 +3,8 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { EARTH_ORBIT_DAYS, getBodyOrbitalAngleRad } from '../astronomy/ephemeris';
 import {
   getBodyById,
+  getScaledAsteroidBeltBounds,
+  getScaledOrbitRadius,
   SOLAR_SYSTEM_BODIES,
   type CelestialBodyData,
   type CelestialBodyId,
@@ -114,6 +116,7 @@ export class SolarScene {
   private hoveredId: CelestialBodyId | null = null;
   private orbitsVisible = true;
   private comparisonMode = false;
+  private orbitScale = 0;
   private activeEclipse: 'solar' | 'lunar' | null = null;
   private textureQuality: TextureQuality;
   private elapsedTime = 0;
@@ -158,7 +161,7 @@ export class SolarScene {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#03050c');
 
-    this.camera = new THREE.PerspectiveCamera(48, width / height, 0.04, 2200);
+    this.camera = new THREE.PerspectiveCamera(48, width / height, 0.05, 16000);
     this.vrRig = new THREE.Group();
     this.vrRig.add(this.camera);
     this.scene.add(this.vrRig);
@@ -513,6 +516,35 @@ export class SolarScene {
     return this.comparisonMode;
   }
 
+  getOrbitScale(): number {
+    return this.orbitScale;
+  }
+
+  setOrbitScale(scale0to1: number): void {
+    const next = THREE.MathUtils.clamp(scale0to1, 0, 1);
+    this.orbitScale = next;
+    const eased = Math.pow(next, 1.45);
+    this.controls.maxDistance = 380 + eased * 3220;
+    this.cameraController.setOverviewScale(1 + eased * 5.2);
+    this.vrController.setOrbitScale(next);
+
+    if (this.comparisonMode) return;
+
+    for (const inst of this.planets.values()) {
+      if (inst.data.parentId || inst.data.orbitRadius <= 0) continue;
+      const radius = getScaledOrbitRadius(inst.data, next);
+      inst.positionGroup.position.set(radius, 0, 0);
+      if (inst.orbitLine) {
+        inst.orbitLine.scale.setScalar(radius / inst.data.orbitRadius);
+      }
+    }
+
+    const belt = getScaledAsteroidBeltBounds(next);
+    this.asteroidBelt.setBounds(belt.inner, belt.outer);
+    this.comets.setOrbitScale(next);
+    this.scene.updateMatrixWorld();
+  }
+
   setComparisonMode(active: boolean): void {
     if (this.comparisonMode === active) return;
     this.comparisonMode = active;
@@ -587,10 +619,18 @@ export class SolarScene {
       for (const inst of this.planets.values()) {
         inst.positionGroup.visible = true;
         inst.orbitInclinationGroup.rotation.z = THREE.MathUtils.degToRad(inst.data.orbitInclinationDeg);
-        inst.positionGroup.position.set(inst.data.orbitRadius, 0, 0);
+        const scaledR = getScaledOrbitRadius(inst.data, this.orbitScale);
+        inst.positionGroup.position.set(scaledR, 0, 0);
+        if (inst.orbitLine && inst.data.orbitRadius > 0) {
+          inst.orbitLine.scale.setScalar(scaledR / inst.data.orbitRadius);
+        }
         inst.axialGroup.scale.setScalar(1);
         inst.hitMesh.scale.setScalar(1);
       }
+
+      const belt = getScaledAsteroidBeltBounds(this.orbitScale);
+      this.asteroidBelt.setBounds(belt.inner, belt.outer);
+      this.comets.setOrbitScale(this.orbitScale);
 
       if (earthInst && earthInst.mesh instanceof THREE.Mesh && earthInst.mesh.material instanceof THREE.ShaderMaterial) {
         earthInst.mesh.material.uniforms.uSunPos.value.set(0, 0, 0);
@@ -785,6 +825,13 @@ export class SolarScene {
     } else {
       this.cameraController.update(deltaTime);
     }
+
+    // Keep distant celestial background centered on camera (true astronomical infinity)
+    this.camera.getWorldPosition(this.tempVec);
+    this.skybox.group.position.copy(this.tempVec);
+    this.constellations.group.position.copy(this.tempVec);
+    this.meteors.group.position.copy(this.tempVec);
+
     this.renderer.render(this.scene, this.camera);
   }
 

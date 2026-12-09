@@ -140,6 +140,7 @@ export class CometSystem {
   private readonly tempAntiSolar = new THREE.Vector3();
   private readonly tempIonDir = new THREE.Vector3();
   private readonly tempDustDir = new THREE.Vector3();
+  private orbitScaleMult = 1;
 
   constructor() {
     for (const cfg of COMET_CONFIGS) {
@@ -276,9 +277,18 @@ export class CometSystem {
     }
   }
 
+  setOrbitScale(scale0to1: number): void {
+    const t = Math.min(1, Math.max(0, scale0to1));
+    this.orbitScaleMult = 1 + Math.pow(t, 1.45) * 5.5;
+    for (const c of this.comets) {
+      c.orbitLine.scale.setScalar(this.orbitScaleMult);
+    }
+    this.update(0, true, 1);
+  }
+
   update(deltaTime: number, paused: boolean, effectiveSpeed: number): void {
     for (const c of this.comets) {
-      const a = c.config.semiMajorAxis;
+      const a = c.config.semiMajorAxis * this.orbitScaleMult;
       const e = c.config.eccentricity;
       const b = a * Math.sqrt(1 - e * e);
 

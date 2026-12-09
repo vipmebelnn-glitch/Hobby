@@ -255,6 +255,7 @@ export class VrController {
   private labelsEnabled = true;
   private constellationsEnabled = false;
   private compareModeActive = false;
+  private orbitScale = 0;
   private isSpeaking = false;
   private calcAgeYears = 10;
   private calcWeightKg = 35;
@@ -542,6 +543,10 @@ export class VrController {
     if (this.currentPanelBody && this.infoPanelMesh.visible) {
       this.redrawInfoPanel();
     }
+  }
+
+  setOrbitScale(scale0to1: number): void {
+    this.orbitScale = Math.min(1, Math.max(0, scale0to1));
   }
 
   setSpeakState(speaking: boolean): void {
@@ -1366,7 +1371,11 @@ export class VrController {
     let labelsPressed = false;
     let helpPressed = false;
 
-    const flySpeed = this.focusedTarget && this.focusedTarget.data.visualRadius < 1.5 ? 10 : 26;
+    const openSpaceBoost = 1 + Math.pow(this.orbitScale, 1.45) * 6;
+    const flySpeed =
+      this.focusedTarget && this.focusedTarget.data.visualRadius < 1.5
+        ? 10
+        : 26 * openSpaceBoost;
 
     for (const source of session.inputSources) {
       const gp = source.gamepad;

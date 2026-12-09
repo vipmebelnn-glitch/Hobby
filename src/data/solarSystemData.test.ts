@@ -13,7 +13,14 @@ import {
 } from '../astronomy/ephemeris';
 import { getAllUiKeys, getUiStringsDictionary } from '../i18n/translations';
 import { sliderToSpeed, speedToSlider } from '../ui/HudController';
-import { ASTEROID_BELT, getChildrenOfBody, SOLAR_SYSTEM_BODIES } from './solarSystemData';
+import {
+  ASTEROID_BELT,
+  getChildrenOfBody,
+  getScaledAsteroidBeltBounds,
+  getScaledOrbitRadius,
+  REAL_ORBIT_AU,
+  SOLAR_SYSTEM_BODIES,
+} from './solarSystemData';
 import { QUIZ_QUESTIONS } from './quizQuestions';
 import { getBodyDetails } from './planetDetails';
 
@@ -339,5 +346,40 @@ describe('Solar System Data, Ephemeris & Localization', () => {
     expect(visitedVoiced).toEqual(['sun']);
     voicedTour.update(0.7);
     expect(visitedVoiced).toEqual(['sun', 'mercury']);
+  });
+
+  it('scales heliocentric orbits monotonically from compact minimum to exact real AU proportions without overlap', () => {
+    const heliocentric = SOLAR_SYSTEM_BODIES.filter((b) => !b.parentId && !b.isComet && b.orbitRadius > 0);
+    const getOuterExtent = (body: (typeof SOLAR_SYSTEM_BODIES)[number]): number => {
+      const children = getChildrenOfBody(body.id);
+      const maxChild = children.reduce((acc, c) => Math.max(acc, c.orbitRadius + c.visualRadius), 0);
+      return Math.max(body.visualRadius, body.ring?.outerRadius ?? 0, maxChild);
+    };
+
+    for (const scale of [0, 0.25, 0.5, 0.75, 1]) {
+      for (let i = 0; i < heliocentric.length; i++) {
+        const curr = heliocentric[i];
+        const r = getScaledOrbitRadius(curr, scale);
+        expect(r).toBeGreaterThanOrEqual(curr.orbitRadius);
+        if (i > 0) {
+          const prev = heliocentric[i - 1];
+          const rPrev = getScaledOrbitRadius(prev, scale);
+          expect(rPrev + getOuterExtent(prev)).toBeLessThan(r - getOuterExtent(curr));
+        }
+      }
+
+      const mars = SOLAR_SYSTEM_BODIES.find((b) => b.id === 'mars')!;
+      const jupiter = SOLAR_SYSTEM_BODIES.find((b) => b.id === 'jupiter')!;
+      const belt = getScaledAsteroidBeltBounds(scale);
+      expect(getScaledOrbitRadius(mars, scale) + getOuterExtent(mars)).toBeLessThan(belt.inner);
+      expect(belt.outer).toBeLessThan(getScaledOrbitRadius(jupiter, scale) - getOuterExtent(jupiter));
+    }
+
+    // Verify exact real astronomical AU ratios at 100% (scale = 1)
+    const earthReal = getScaledOrbitRadius(SOLAR_SYSTEM_BODIES.find((b) => b.id === 'earth')!, 1);
+    for (const id of ['mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto'] as const) {
+      const body = SOLAR_SYSTEM_BODIES.find((b) => b.id === id)!;
+      expect(getScaledOrbitRadius(body, 1) / earthReal).toBeCloseTo(REAL_ORBIT_AU[id]!, 3);
+    }
   });
 });

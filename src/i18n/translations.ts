@@ -157,6 +157,9 @@ const UI_STRINGS = {
   meYearsUnit: { ru: 'лет', en: 'yrs' },
   meKgUnit: { ru: 'кг', en: 'kg' },
   meHigherUnit: { ru: 'выше', en: 'higher' },
+  orbitScaleTitle: { ru: 'Масштаб орбит', en: 'Orbit Scale' },
+  orbitScaleCompact: { ru: 'Компактные', en: 'Compact' },
+  orbitScaleReal: { ru: 'Реальные (1:1)', en: 'Real (1:1)' },
   credits: {
     ru: 'Текстуры: Solar System Scope (NASA, CC BY 4.0)',
     en: 'Textures: Solar System Scope (NASA, CC BY 4.0)',

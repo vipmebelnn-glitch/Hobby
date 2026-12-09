@@ -348,6 +348,8 @@ export class ConstellationSystem {
       const sprite = new THREE.Sprite(mat);
       sprite.position.copy(centroid);
       sprite.scale.set(164, 31, 1);
+      sprite.renderOrder = -978;
+      sprite.frustumCulled = false;
       this.group.add(sprite);
       this.labelSprites.push({ def, sprite, canvas, tex });
     }
@@ -361,20 +363,25 @@ export class ConstellationSystem {
       depthWrite: false,
     });
     this.lineSegments = new THREE.LineSegments(lineGeo, lineMat);
+    this.lineSegments.renderOrder = -980;
+    this.lineSegments.frustumCulled = false;
     this.group.add(this.lineSegments);
 
     const starGeo = new THREE.BufferGeometry();
     starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPositions, 3));
     const starMat = new THREE.PointsMaterial({
       color: 0xd8f1ff,
-      size: 6.2,
+      size: 6.2 * 6.2,
       sizeAttenuation: true,
       transparent: true,
       opacity: 0.9,
       depthWrite: false,
     });
     this.starsPoints = new THREE.Points(starGeo, starMat);
+    this.starsPoints.renderOrder = -979;
+    this.starsPoints.frustumCulled = false;
     this.group.add(this.starsPoints);
+    this.group.scale.setScalar(6.2);
 
     this.updateLocale();
   }
