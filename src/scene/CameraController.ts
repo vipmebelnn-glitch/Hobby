@@ -6,6 +6,7 @@ export interface FocusTarget {
   data: CelestialBodyData;
   displayRadius?: number;
   getWorldPosition: (out: THREE.Vector3) => THREE.Vector3;
+  getSurfaceNormal?: (out: THREE.Vector3) => THREE.Vector3;
 }
 
 interface TransitionState {
@@ -91,11 +92,13 @@ export class CameraController {
     target.getWorldPosition(this.currentFocusPos);
     this.prevFocusPos.copy(this.currentFocusPos);
 
-    const { id, isArtificial, isComet } = target.data;
+    const { id, isArtificial, isComet, isSurfaceObject } = target.data;
     const visualRadius = target.displayRadius ?? target.data.visualRadius;
     const isNarrowPortrait = this.camera.aspect < 0.85;
     let distance: number;
-    if (isArtificial) {
+    if (isSurfaceObject) {
+      distance = Math.max(visualRadius * 4.9, 0.55) * (isNarrowPortrait ? 1.25 : 1.0);
+    } else if (isArtificial) {
       distance = Math.max(visualRadius * 4.5, 0.52) * (isNarrowPortrait ? 1.25 : 1.0);
     } else if (isComet) {
       distance = 4.6 * (isNarrowPortrait ? 1.25 : 1.0);
@@ -106,19 +109,31 @@ export class CameraController {
       distance = Math.max(visualRadius * baseMultiplier, minDist) * (isNarrowPortrait ? 1.28 : 1.0);
     }
 
-    // Keep an aesthetically pleasing angled approach toward the sunlit/orbital view
-    const radialDir =
-      this.currentFocusPos.lengthSq() > 0.01
-        ? this.currentFocusPos.clone().normalize()
-        : new THREE.Vector3(0.45, 0, 0.9).normalize();
+    let approachDir: THREE.Vector3;
+    if (target.getSurfaceNormal) {
+      const normal = target.getSurfaceNormal(new THREE.Vector3());
+      const refUp = Math.abs(normal.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
+      const tangent = new THREE.Vector3().crossVectors(refUp, normal).normalize();
+      approachDir = normal
+        .clone()
+        .multiplyScalar(0.68)
+        .addScaledVector(tangent, 0.72)
+        .normalize();
+    } else {
+      // Keep an aesthetically pleasing angled approach toward the sunlit/orbital view
+      const radialDir =
+        this.currentFocusPos.lengthSq() > 0.01
+          ? this.currentFocusPos.clone().normalize()
+          : new THREE.Vector3(0.45, 0, 0.9).normalize();
 
-    const sideDir = new THREE.Vector3(-radialDir.z, 0, radialDir.x).normalize();
-    const approachDir = radialDir
-      .clone()
-      .multiplyScalar(0.52)
-      .addScaledVector(sideDir, 0.72)
-      .add(new THREE.Vector3(0, 0.42, 0))
-      .normalize();
+      const sideDir = new THREE.Vector3(-radialDir.z, 0, radialDir.x).normalize();
+      approachDir = radialDir
+        .clone()
+        .multiplyScalar(0.52)
+        .addScaledVector(sideDir, 0.72)
+        .add(new THREE.Vector3(0, 0.42, 0))
+        .normalize();
+    }
 
     this.transition.active = true;
     this.transition.elapsed = 0;

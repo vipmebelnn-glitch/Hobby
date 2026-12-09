@@ -8,7 +8,7 @@ import {
   type TextureQuality,
 } from '../data/solarSystemData';
 import { createProceduralBodyTexture } from './ProceduralTextures';
-import { createSpacecraftModel } from './SpacecraftFactory';
+import { attachGlbModel, createSpacecraftModel } from './SpacecraftFactory';
 import type { TextureLoaderSafe } from './TextureLoaderSafe';
 
 export interface PlanetInstance {
@@ -268,7 +268,12 @@ export function createPlanetInstance(
 
   let mesh: THREE.Object3D;
   if (data.spacecraftKind) {
-    const spacecraft = createSpacecraftModel(data.spacecraftKind, data.visualRadius);
+    const spacecraft = createSpacecraftModel(
+      data.spacecraftKind,
+      data.visualRadius,
+      data.id,
+      data.modelPath,
+    );
     spacecraft.userData.bodyId = data.id;
     spacecraft.traverse((child) => {
       child.userData.bodyId = data.id;
@@ -344,8 +349,23 @@ export function createPlanetInstance(
       });
     }
 
-    mesh = new THREE.Mesh(sphereGeo, meshMat);
-    mesh.userData.bodyId = data.id;
+    const sphereMesh = new THREE.Mesh(sphereGeo, meshMat);
+    sphereMesh.userData.bodyId = data.id;
+
+    if (data.modelPath) {
+      const container = new THREE.Group();
+      container.userData.bodyId = data.id;
+      container.add(sphereMesh);
+      attachGlbModel(container, sphereMesh, {
+        bodyId: data.id,
+        modelPath: data.modelPath,
+        targetMaxDim: data.visualRadius * 2.15,
+        isRockyBody: true,
+      });
+      mesh = container;
+    } else {
+      mesh = sphereMesh;
+    }
     axialGroup.add(mesh);
   }
 
@@ -431,6 +451,9 @@ export function createPlanetInstance(
   // Generous invisible touch/click target for smaller bodies without overlapping siblings
   let hitRadius = Math.max(data.visualRadius * 1.45, 2.2);
   if (data.id === 'voyager1') hitRadius = 1.6;
+  else if (data.id === 'vostok1') hitRadius = 0.16;
+  else if (data.id === 'curiosity') hitRadius = 0.22;
+  else if (data.id === 'asteroid') hitRadius = 1.45;
   else if (data.isArtificial) hitRadius = Math.max(data.visualRadius * 2.2, 0.24);
   else if (data.id === 'phobos') hitRadius = 0.34;
   else if (data.id === 'deimos') hitRadius = 0.28;
@@ -629,7 +652,7 @@ export function applyPlanetQuality(
   quality: TextureQuality,
 ): void {
   const { data } = instance;
-  if (data.proceduralKind || data.spacecraftKind) return;
+  if (data.proceduralKind || data.spacecraftKind || data.modelPath) return;
   if (!(instance.mesh instanceof THREE.Mesh)) return;
 
   const mainTex = loader.load(resolveTexturePath(data.texture, data.hdTexture, quality), {

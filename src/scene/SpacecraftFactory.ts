@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import type { SpacecraftKind } from '../data/solarSystemData';
+import type { CelestialBodyId, SpacecraftKind } from '../data/solarSystemData';
 
 type SolarPalette = 'copper' | 'silicon';
 
@@ -407,6 +407,41 @@ function buildVoyagerModel(): THREE.Group {
   return group;
 }
 
+function buildVostokPlaceholder(): THREE.Group {
+  const group = new THREE.Group();
+  const m = createMaterials('silver' as unknown as SolarPalette);
+  const capsule = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 16), m.silverMetalMat);
+  capsule.position.set(-0.18, 0, 0);
+  group.add(capsule);
+  const service = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.16, 0.44, 16), m.whiteHullMat);
+  service.rotation.z = Math.PI / 2;
+  service.position.set(0.22, 0, 0);
+  group.add(service);
+  return group;
+}
+
+function buildCuriosityPlaceholder(): THREE.Group {
+  const group = new THREE.Group();
+  const m = createMaterials('silicon');
+  const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.24, 0.48), m.whiteHullMat);
+  chassis.position.set(0, 0.26, 0);
+  group.add(chassis);
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.36, 8), m.silverMetalMat);
+  mast.position.set(0.18, 0.54, 0);
+  group.add(mast);
+  return group;
+}
+
+export interface AttachGlbOptions {
+  bodyId: CelestialBodyId;
+  modelPath: string;
+  targetMaxDim: number;
+  alignBottomToZero?: boolean;
+  preRotation?: [number, number, number];
+  rotation?: [number, number, number];
+  isRockyBody?: boolean;
+}
+
 function disposeTemporaryObject(root: THREE.Object3D): void {
   root.traverse((child) => {
     if (child instanceof THREE.Mesh) {
@@ -419,35 +454,53 @@ function disposeTemporaryObject(root: THREE.Object3D): void {
   });
 }
 
-function attachDetailedIssModel(
+const sharedGltfLoader = new GLTFLoader();
+
+export function attachGlbModel(
   container: THREE.Group,
-  placeholder: THREE.Group,
-  visualRadius: number,
+  placeholder: THREE.Object3D,
+  options: AttachGlbOptions,
 ): void {
-  const loader = new GLTFLoader();
-  loader.load(
-    './models/iss.glb',
+  const { bodyId, modelPath, targetMaxDim, alignBottomToZero, preRotation, rotation, isRockyBody } = options;
+  sharedGltfLoader.load(
+    modelPath,
     (gltf) => {
       const root = gltf.scene;
+      if (preRotation) {
+        root.rotation.set(preRotation[0], preRotation[1], preRotation[2]);
+      }
       root.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(root);
       const center = box.getCenter(new THREE.Vector3());
       const size = box.getSize(new THREE.Vector3());
       const maxDim = Math.max(size.x, size.y, size.z, 0.001);
 
-      root.position.sub(center);
+      if (alignBottomToZero) {
+        root.position.set(-center.x, -box.min.y, -center.z);
+      } else {
+        root.position.sub(center);
+      }
 
       root.traverse((child) => {
-        child.userData.bodyId = 'iss';
+        child.userData.bodyId = bodyId;
         if (child instanceof THREE.Mesh) {
           const mats = Array.isArray(child.material) ? child.material : [child.material];
           for (const mat of mats) {
             if (mat instanceof THREE.MeshStandardMaterial) {
-              mat.metalness = Math.min(mat.metalness, 0.45);
-              mat.roughness = Math.max(mat.roughness, 0.38);
-              if (mat.emissive.getHex() === 0x000000) {
-                mat.emissive.setHex(0x182234);
-                mat.emissiveIntensity = 0.28;
+              if (isRockyBody) {
+                mat.metalness = Math.min(mat.metalness, 0.25);
+                mat.roughness = Math.max(mat.roughness, 0.68);
+                if (mat.emissive.getHex() === 0x000000 && !mat.emissiveMap) {
+                  mat.emissive.setHex(bodyId === 'asteroid' ? 0x241d34 : 0x141420);
+                  mat.emissiveIntensity = bodyId === 'asteroid' ? 0.26 : 0.16;
+                }
+              } else {
+                mat.metalness = Math.min(mat.metalness, 0.45);
+                mat.roughness = Math.max(mat.roughness, 0.36);
+                if (mat.emissive.getHex() === 0x000000 && !mat.emissiveMap) {
+                  mat.emissive.setHex(0x182234);
+                  mat.emissiveIntensity = 0.28;
+                }
               }
               mat.needsUpdate = true;
             }
@@ -456,10 +509,12 @@ function attachDetailedIssModel(
       });
 
       const wrapper = new THREE.Group();
-      wrapper.userData.bodyId = 'iss';
+      wrapper.userData.bodyId = bodyId;
       wrapper.add(root);
-      wrapper.scale.setScalar((visualRadius * 2.1) / maxDim);
-      wrapper.rotation.set(0.18, 0.4, 0.12);
+      wrapper.scale.setScalar(targetMaxDim / maxDim);
+      if (rotation) {
+        wrapper.rotation.set(rotation[0], rotation[1], rotation[2]);
+      }
 
       container.remove(placeholder);
       disposeTemporaryObject(placeholder);
@@ -472,35 +527,76 @@ function attachDetailedIssModel(
   );
 }
 
-export function createSpacecraftModel(kind: SpacecraftKind, visualRadius: number): THREE.Group {
-  if (kind === 'iss') {
+const SPACECRAFT_GLB_CONFIG: Partial<
+  Record<
+    SpacecraftKind,
+    {
+      mult: number;
+      alignBottom?: boolean;
+      preRot?: [number, number, number];
+      rot?: [number, number, number];
+    }
+  >
+> = {
+  iss: { mult: 2.1, rot: [0.18, 0.4, 0.12] },
+  vostok1: { mult: 2.0, rot: [0.15, 0.35, 0.2] },
+  hubble: { mult: 2.15, rot: [0.22, -0.35, 0.12] },
+  jwst: { mult: 2.3, rot: [0.22, 0.45, 0.1] },
+  // Sketchfab_model root matrix already converts Z-up to Y-up (wheels at min.y, mast pointing +Y)
+  curiosity: { mult: 2.1, alignBottom: true, rot: [0, 0.45, 0] },
+  voyager1: { mult: 2.3, rot: [0.28, -0.35, 0.16] },
+};
+
+export function createSpacecraftModel(
+  kind: SpacecraftKind,
+  visualRadius: number,
+  bodyId?: CelestialBodyId,
+  modelPath?: string,
+): THREE.Group {
+  let placeholder: THREE.Group;
+  switch (kind) {
+    case 'iss':
+      placeholder = buildIssModel();
+      break;
+    case 'vostok1':
+      placeholder = buildVostokPlaceholder();
+      break;
+    case 'hubble':
+      placeholder = buildHubbleModel();
+      break;
+    case 'gps':
+      placeholder = buildGpsModel();
+      break;
+    case 'commsat':
+      placeholder = buildCommsatModel();
+      break;
+    case 'jwst':
+      placeholder = buildJwstModel();
+      break;
+    case 'curiosity':
+      placeholder = buildCuriosityPlaceholder();
+      break;
+    case 'voyager1':
+      placeholder = buildVoyagerModel();
+      break;
+  }
+
+  placeholder.scale.setScalar(visualRadius);
+
+  if (modelPath && bodyId) {
     const container = new THREE.Group();
-    const placeholder = buildIssModel();
-    placeholder.scale.setScalar(visualRadius);
     container.add(placeholder);
-    attachDetailedIssModel(container, placeholder, visualRadius);
+    const cfg = SPACECRAFT_GLB_CONFIG[kind] ?? { mult: 2.1 };
+    attachGlbModel(container, placeholder, {
+      bodyId,
+      modelPath,
+      targetMaxDim: visualRadius * cfg.mult,
+      alignBottomToZero: cfg.alignBottom,
+      preRotation: cfg.preRot,
+      rotation: cfg.rot,
+    });
     return container;
   }
 
-  let model: THREE.Group;
-  switch (kind) {
-    case 'hubble':
-      model = buildHubbleModel();
-      break;
-    case 'gps':
-      model = buildGpsModel();
-      break;
-    case 'commsat':
-      model = buildCommsatModel();
-      break;
-    case 'jwst':
-      model = buildJwstModel();
-      break;
-    case 'voyager1':
-      model = buildVoyagerModel();
-      break;
-  }
-
-  model.scale.setScalar(visualRadius);
-  return model;
+  return placeholder;
 }

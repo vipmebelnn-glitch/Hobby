@@ -236,7 +236,18 @@ export class SolarScene {
 
       if (body.parentId) {
         const parent = this.planets.get(body.parentId);
-        if (parent) {
+        if (parent && body.isSurfaceObject) {
+          // Mount upright on Mars's sunlit upper northern plains (~73 deg N) so rover spins with crust while staying visible above horizon
+          const mountRadius = parent.data.visualRadius - 0.004;
+          const tiltRad = 0.296;
+          instance.positionGroup.position.set(
+            Math.sin(tiltRad) * mountRadius,
+            Math.cos(tiltRad) * mountRadius,
+            0,
+          );
+          instance.axialGroup.rotation.set(0, 0, -tiltRad);
+          parent.mesh.add(instance.orbitInclinationGroup);
+        } else if (parent) {
           parent.positionGroup.add(instance.orbitInclinationGroup);
         } else {
           this.scene.add(instance.orbitInclinationGroup);
@@ -309,10 +320,22 @@ export class SolarScene {
           }
           const inst = this.planets.get(id);
           if (!inst) return null;
+          const parentInst =
+            inst.data.isSurfaceObject && inst.data.parentId
+              ? this.planets.get(inst.data.parentId)
+              : undefined;
           return {
             data: inst.data,
             displayRadius: this.comparisonMode ? COMPARISON_RADII[inst.data.id] : undefined,
             getWorldPosition: (out) => inst.positionGroup.getWorldPosition(out),
+            getSurfaceNormal: parentInst
+              ? (out) => {
+                  inst.positionGroup.getWorldPosition(out);
+                  const parentPos = parentInst.positionGroup.getWorldPosition(new THREE.Vector3());
+                  out.sub(parentPos);
+                  return out.lengthSq() > 0.0001 ? out.normalize() : out.set(0, 1, 0);
+                }
+              : undefined,
           };
         },
         getCameraResetState: () => ({
@@ -474,10 +497,22 @@ export class SolarScene {
     if (inVr) {
       this.vrController.focusBodyInVr(id, preserveAnchor);
     } else {
+      const parentInst =
+        inst.data.isSurfaceObject && inst.data.parentId
+          ? this.planets.get(inst.data.parentId)
+          : undefined;
       const target: FocusTarget = {
         data: inst.data,
         displayRadius: this.comparisonMode ? COMPARISON_RADII[inst.data.id] : undefined,
         getWorldPosition: (out) => inst.positionGroup.getWorldPosition(out),
+        getSurfaceNormal: parentInst
+          ? (out) => {
+              inst.positionGroup.getWorldPosition(out);
+              const parentPos = parentInst.positionGroup.getWorldPosition(new THREE.Vector3());
+              out.sub(parentPos);
+              return out.lengthSq() > 0.0001 ? out.normalize() : out.set(0, 1, 0);
+            }
+          : undefined,
       };
       this.cameraController.focusOn(target);
     }
@@ -619,10 +654,24 @@ export class SolarScene {
       for (const inst of this.planets.values()) {
         inst.positionGroup.visible = true;
         inst.orbitInclinationGroup.rotation.z = THREE.MathUtils.degToRad(inst.data.orbitInclinationDeg);
-        const scaledR = getScaledOrbitRadius(inst.data, this.orbitScale);
-        inst.positionGroup.position.set(scaledR, 0, 0);
-        if (inst.orbitLine && inst.data.orbitRadius > 0) {
-          inst.orbitLine.scale.setScalar(scaledR / inst.data.orbitRadius);
+        if (inst.data.isSurfaceObject && inst.data.parentId) {
+          const parentInst = this.planets.get(inst.data.parentId);
+          if (parentInst) {
+            const mountRadius = parentInst.data.visualRadius - 0.004;
+            const tiltRad = 0.296;
+            inst.positionGroup.position.set(
+              Math.sin(tiltRad) * mountRadius,
+              Math.cos(tiltRad) * mountRadius,
+              0,
+            );
+            inst.axialGroup.rotation.set(0, 0, -tiltRad);
+          }
+        } else {
+          const scaledR = getScaledOrbitRadius(inst.data, this.orbitScale);
+          inst.positionGroup.position.set(scaledR, 0, 0);
+          if (inst.orbitLine && inst.data.orbitRadius > 0) {
+            inst.orbitLine.scale.setScalar(scaledR / inst.data.orbitRadius);
+          }
         }
         inst.axialGroup.scale.setScalar(1);
         inst.hitMesh.scale.setScalar(1);

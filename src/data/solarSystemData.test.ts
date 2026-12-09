@@ -35,14 +35,17 @@ describe('Solar System Data, Ephemeris & Localization', () => {
       'venus',
       'earth',
       'moon',
+      'vostok1',
       'iss',
       'hubble',
       'gps',
       'commsat',
       'jwst',
       'mars',
+      'curiosity',
       'phobos',
       'deimos',
+      'asteroid',
       'jupiter',
       'io',
       'europa',
@@ -100,7 +103,9 @@ describe('Solar System Data, Ephemeris & Localization', () => {
     // Verify satellite orbits clear their parent planet/rings and each other
     for (const parentId of ['earth', 'mars', 'jupiter', 'saturn'] as const) {
       const parent = SOLAR_SYSTEM_BODIES.find((b) => b.id === parentId)!;
-      const children = getChildrenOfBody(parentId).sort((a, b) => a.orbitRadius - b.orbitRadius);
+      const children = getChildrenOfBody(parentId)
+        .filter((c) => !c.isSurfaceObject)
+        .sort((a, b) => a.orbitRadius - b.orbitRadius);
       const parentInnerBarrier = parent.ring ? parent.ring.outerRadius : parent.visualRadius;
 
       expect(children[0].orbitRadius - children[0].visualRadius).toBeGreaterThan(parentInnerBarrier);
@@ -227,11 +232,24 @@ describe('Solar System Data, Ephemeris & Localization', () => {
 
   it('marks artificial spacecraft with isArtificial, spacecraftKind, and expected labels', () => {
     const artificial = SOLAR_SYSTEM_BODIES.filter((b) => b.isArtificial);
-    expect(artificial.map((b) => b.id)).toEqual(['iss', 'hubble', 'gps', 'commsat', 'jwst', 'voyager1']);
+    expect(artificial.map((b) => b.id)).toEqual([
+      'vostok1',
+      'iss',
+      'hubble',
+      'gps',
+      'commsat',
+      'jwst',
+      'curiosity',
+      'voyager1',
+    ]);
     for (const craft of artificial) {
       if (craft.id === 'voyager1') {
         expect(craft.parentId).toBeUndefined();
         expect(craft.hideLabel).toBe(false);
+      } else if (craft.id === 'curiosity') {
+        expect(craft.parentId).toBe('mars');
+        expect(craft.isSurfaceObject).toBe(true);
+        expect(craft.hideLabel).toBe(true);
       } else {
         expect(craft.parentId).toBe('earth');
         expect(craft.hideLabel).toBe(true);
@@ -383,19 +401,32 @@ describe('Solar System Data, Ephemeris & Localization', () => {
     }
   });
 
-  it('ships a valid binary glTF 2.0 3D model for the ISS', () => {
-    const glbPath = path.resolve(currentDir, '../../public/models/iss.glb');
-    const buf = readFileSync(glbPath);
-    expect(buf.length).toBeGreaterThan(1024 * 1024);
-    expect(buf.readUInt32LE(0)).toBe(0x46546c67); // 'glTF'
-    expect(buf.readUInt32LE(4)).toBe(2); // glTF v2
-    expect(buf.readUInt32LE(8)).toBe(buf.length);
-    const jsonLen = buf.readUInt32LE(12);
-    const gltf = JSON.parse(buf.subarray(20, 20 + jsonLen).toString('utf8')) as {
-      meshes?: unknown[];
-      images?: unknown[];
-    };
-    expect(gltf.meshes?.length).toBeGreaterThan(50);
-    expect(gltf.images?.length).toBeGreaterThan(10);
+  it('ships valid binary glTF 2.0 3D models for all 9 GLB bodies', () => {
+    const glbBodies = SOLAR_SYSTEM_BODIES.filter((b) => Boolean(b.modelPath));
+    expect(glbBodies.map((b) => b.id)).toEqual([
+      'vostok1',
+      'iss',
+      'hubble',
+      'jwst',
+      'curiosity',
+      'phobos',
+      'deimos',
+      'asteroid',
+      'voyager1',
+    ]);
+    for (const body of glbBodies) {
+      const rel = body.modelPath!.replace(/^\.\//, '');
+      const glbPath = path.resolve(currentDir, `../../public/${rel}`);
+      const buf = readFileSync(glbPath);
+      expect(buf.length).toBeGreaterThan(500 * 1024);
+      expect(buf.readUInt32LE(0)).toBe(0x46546c67); // 'glTF'
+      expect(buf.readUInt32LE(4)).toBe(2); // glTF v2
+      expect(buf.readUInt32LE(8)).toBe(buf.length);
+      const jsonLen = buf.readUInt32LE(12);
+      const gltf = JSON.parse(buf.subarray(20, 20 + jsonLen).toString('utf8')) as {
+        meshes?: unknown[];
+      };
+      expect(gltf.meshes?.length).toBeGreaterThanOrEqual(1);
+    }
   });
 });

@@ -846,6 +846,102 @@ export const PLANET_DETAILS: Record<CelestialBodyId, CelestialBodyDetails> = {
       },
     ],
   },
+  vostok1: {
+    overview: {
+      ru: '«Восток-1» (3КА-3) стартовал с космодрома Байконур 12 апреля 1961 года на ракете-носителе «Восток-К». Космонавт Юрий Гагарин произнёс легендарное «Поехали!», открыв эру пилотируемых космических полётов.',
+      en: 'Vostok 1 launched from Baikonur Cosmodrome on April 12, 1961 atop a Vostok-K rocket, carrying Yuri Gagarin into orbit and opening the era of human spaceflight.',
+    },
+    atmosphere: {
+      ru: 'Внутри сферического спускаемого аппарата поддерживалась земная кислородно-азотная атмосфера с обычным давлением, а снаружи корпус был покрыт толстой абляционной теплозащитой, выдержавшей нагрев в тысячи градусов при возвращении.',
+      en: 'Its spherical descent capsule maintained a breathable Earth-like nitrogen-oxygen cabin while its thick ablative heat shield protected Gagarin from searing atmospheric reentry.',
+    },
+    structure: {
+      ru: 'Корабль состоял из шарообразного спускаемого аппарата диаметром 2,3 метра (массой 2,46 т) с иллюминаторами и прибором ориентации «Взор», а также приборно-агрегатного отсека с тормозной двигательной установкой ТДУ-1 и баллонами сжатых газов.',
+      en: 'Vostok 1 paired a 2.3-meter spherical descent module equipped with the Vzor optical horizon orientator with an instrument module housing the TDU-1 retrorocket and gas tanks.',
+    },
+    exploration: {
+      ru: 'Полёт прошёл в полностью автоматическом режиме с управлением по командам с Земли (для ручного управления на борту лежал запечатанный конверт с цифровым кодом). Гагарин катапультировался на высоте 7 км и благополучно приземлился на парашюте в Саратовской области.',
+      en: 'The mission flew under automated ground-commanded control, with a sealed manual override code onboard. At 7 km altitude during descent, Gagarin ejected and landed safely by parachute.',
+    },
+    facts: [
+      {
+        ru: 'Позывной Юрия Гагарина во время полёта был «Кедр», а 12 апреля теперь отмечается во всём мире как День космонавтики и Международный день полёта человека в космос.',
+        en: 'Gagarin’s radio callsign was “Kedr” (Cedar), and April 12 is celebrated worldwide as the International Day of Human Space Flight.',
+      },
+      {
+        ru: 'Сферическую форму спускаемого аппарата выбрали специально: шар сам занимает устойчивое положение при входе в атмосферу без сложных систем управления.',
+        en: 'Engineers chose a pure sphere for the descent capsule so its offset center of gravity would self-stabilize during ballistic reentry without active thrusters.',
+      },
+      {
+        ru: 'После возвращения из космоса спускаемый аппарат «Востока-1» сохранился до наших дней и выставлен в музее РКК «Энергия» в подмосковном Королёве.',
+        en: 'The original Vostok 1 descent sphere survives today on public display at the RKK Energiya museum near Moscow.',
+      },
+    ],
+  },
+  curiosity: {
+    overview: {
+      ru: 'Марсоход «Кьюриосити» (Mars Science Laboratory) совершил мягкую посадку в марсианском кратере Гейла 6 августа 2012 года. Он взбирается по склонам пятикилометровой горы Шарп, изучая геологическую летопись Марса слой за слоем.',
+      en: 'NASA’s Curiosity rover (Mars Science Laboratory) touched down in Gale Crater on August 6, 2012 and has been climbing the layered foothills of Mount Sharp to read billions of years of Martian climate history.',
+    },
+    atmosphere: {
+      ru: 'Бортовая метеостанция REMS ежедневно измеряет температуру марсианского воздуха, давление, скорость ветра, пылевые вихри и уровень ультрафиолетового и космического излучения на поверхности Красной планеты.',
+      en: 'Its REMS weather station continuously monitors Martian air temperatures, atmospheric pressure, dust devils, wind speeds, and surface radiation levels.',
+    },
+    structure: {
+      ru: 'Шестиколёсная подвеска Rocker-Bogie позволяет переезжать камни высотой до 65 см. На борту установлены 17 камер, 2-метровая роботизированная рука с буром, лазер ChemCam, испаряющий породу для спектрального анализа, и плутониевый генератор (РИТЭГ), не зависящий от пылевых бурь.',
+      en: 'Powered by a plutonium RTG independent of dust storms, Curiosity carries 17 cameras, a 2-meter drill arm, a rocker-bogie six-wheel suspension, and the ChemCam rock-vaporizing laser spectrometer.',
+    },
+    exploration: {
+      ru: '«Кьюриосити» доказал, что миллиарды лет назад в кратере Гейла существовали пресноводные озёра и реки, обнаружил органические молекулы в древних аргиллитах и зафиксировал сезонные колебания метана в атмосфере Марса.',
+      en: 'Curiosity proved Gale Crater once held freshwater lakes and streams, discovered complex organic molecules preserved in ancient mudstones, and measured seasonal methane variations.',
+    },
+    facts: [
+      {
+        ru: 'В протекторе алюминиевых колёс марсохода вырезаны отверстия — код Морзе для букв «JPL», чтобы оставлять на марсианском песке мерные метки для точного подсчёта пройденного пути.',
+        en: 'Curiosity’s aluminum wheels feature cutouts spelling “JPL” in Morse code, stamping visual odometer tracks into Martian sand.',
+      },
+      {
+        ru: 'Вместо расчётных 2 земных лет марсоход работает на Марсе уже более 13 лет, пережив глобальные пылевые бури и суровые марсианские зимы.',
+        en: 'Originally slated for a two-year primary mission, Curiosity has operated on Mars for over a decade through global dust storms and frigid winters.',
+      },
+      {
+        ru: 'Посадка «Семь минут ужаса» включала сверхзвуковой парашют, тепловой экран и уникальный «небесный кран», мягко опустивший 900-килограммовый марсоход на колёса прямо на поверхность.',
+        en: 'Its “Seven Minutes of Terror” entry combined a supersonic parachute and a hovering rocket-powered sky crane that lowered the 900-kg rover straight onto its wheels.',
+      },
+    ],
+  },
+  asteroid: {
+    overview: {
+      ru: 'Главный пояс астероидов простирается между орбитами Марса и Юпитера на расстоянии от 2,2 до 3,2 а.е. от Солнца. Его населяют миллионы каменных, металлических и углеродистых тел — остатков протопланетного диска, которым гравитация Юпитера не позволила собраться в единую планету.',
+      en: 'The Main Asteroid Belt spans 2.2 to 3.2 AU between Mars and Jupiter, populated by millions of rocky, metallic, and carbon-rich remnants prevented by Jupiter’s gravity from coalescing into a planet.',
+    },
+    atmosphere: {
+      ru: 'Астероиды слишком малы, чтобы удержать постоянную атмосферу: их поверхность открыта космическому вакууму, солнечному ветру и постоянной бомбардировке микрометеоритами.',
+      en: 'Too small to hold a lasting atmosphere, main-belt asteroids sit directly exposed to the vacuum of space, solar wind, and continuous micrometeorite impacts.',
+    },
+    structure: {
+      ru: 'Крупные астероиды бывают силикатными (S-тип), богатыми углеродом и льдом (C-тип) или железо-никелевыми (M-тип), а редкие кристаллические и минеральные прожилки образуются при древних ударных расплавах и охлаждении недр.',
+      en: 'Large asteroids span stony silicate (S-type), carbon-and-ice-rich (C-type), and iron-nickel metallic (M-type) compositions, with dramatic fractures and mineral veins forged by ancient collisions.',
+    },
+    exploration: {
+      ru: 'Крупнейшие тела Главного пояса — Цереру и Весту — подробно картографировал зонд NASA Dawn, а к металлическому астероиду 16 Психея в 2023 году отправилась специальная исследовательская миссия Psyche.',
+      en: 'NASA’s Dawn mission mapped giant main-belt worlds Vesta and Ceres in detail, while the Psyche spacecraft launched in 2023 to explore the metal-rich giant asteroid 16 Psyche.',
+    },
+    facts: [
+      {
+        ru: 'Вопреки фильмам, астероиды в Главном поясе разделены сотнями тысяч километров пустого пространства — космические аппараты пролетают через него почти без риска столкновения.',
+        en: 'Unlike sci-fi movies, main-belt asteroids are separated by hundreds of thousands of kilometers of empty space, letting spacecraft cross safely.',
+      },
+      {
+        ru: 'Некоторые крупные астероиды (например, Ида или Дидим) настолько массивны, что имеют собственные крошечные спутники-луны!',
+        en: 'Some large asteroids — such as 243 Ida and Didymos — have enough gravity to hold tiny moons of their own.',
+      },
+      {
+        ru: 'Изучение метеоритов и образцов грунта с астероидов (миссии «Хаябуса-2» и OSIRIS-REx) помогает понять, как на молодую Землю попали вода и органические молекулы.',
+        en: 'Sample-return missions like Hayabusa2 and OSIRIS-REx study asteroid material to uncover how water and organic compounds reached early Earth.',
+      },
+    ],
+  },
 };
 
 export function getBodyDetails(id: CelestialBodyId): CelestialBodyDetails {

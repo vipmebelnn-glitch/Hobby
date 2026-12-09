@@ -37,6 +37,7 @@ export interface VrBodyTarget {
   data: CelestialBodyData;
   displayRadius?: number;
   getWorldPosition: (out: THREE.Vector3) => THREE.Vector3;
+  getSurfaceNormal?: (out: THREE.Vector3) => THREE.Vector3;
 }
 
 export interface VrControllerCallbacks {
@@ -1194,16 +1195,28 @@ export class VrController {
     target.getWorldPosition(this.currentFocusPos);
     this.prevFocusPos.copy(this.currentFocusPos);
 
-    const { visualRadius, id: bodyId, isArtificial, isComet } = target.data;
+    const { visualRadius, id: bodyId, isArtificial, isComet, isSurfaceObject } = target.data;
     const radius = target.displayRadius ?? visualRadius;
-    const dist = isArtificial
-      ? Math.max(radius * 5.2, 0.85)
-      : isComet
-        ? 4.4
-        : Math.max(radius * (bodyId === 'saturn' ? 5.8 : 3.9), 3.0);
+    const dist = isSurfaceObject
+      ? Math.max(radius * 4.8, 0.58)
+      : isArtificial
+        ? Math.max(radius * 5.2, 0.85)
+        : isComet
+          ? 4.4
+          : Math.max(radius * (bodyId === 'saturn' ? 5.8 : 3.9), 3.0);
 
     let desiredEyeOffset: THREE.Vector3;
-    if (this.currentFocusPos.lengthSq() > 0.01) {
+    if (target.getSurfaceNormal) {
+      const normal = target.getSurfaceNormal(new THREE.Vector3());
+      const refUp = Math.abs(normal.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
+      const tangent = new THREE.Vector3().crossVectors(refUp, normal).normalize();
+      desiredEyeOffset = normal
+        .clone()
+        .multiplyScalar(0.68)
+        .addScaledVector(tangent, 0.72)
+        .normalize()
+        .multiplyScalar(dist);
+    } else if (this.currentFocusPos.lengthSq() > 0.01) {
       const sunDir = this.currentFocusPos.clone().negate().normalize();
       const sideDir = new THREE.Vector3(-sunDir.z, 0, sunDir.x).normalize();
       desiredEyeOffset = sunDir

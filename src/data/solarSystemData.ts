@@ -18,12 +18,15 @@ export type CelestialBodyId =
   | 'neptune'
   | 'pluto'
   | 'iss'
+  | 'vostok1'
   | 'hubble'
   | 'gps'
   | 'commsat'
   | 'jwst'
+  | 'curiosity'
   | 'phobos'
   | 'deimos'
+  | 'asteroid'
   | 'voyager1'
   | 'halley'
   | 'halebopp';
@@ -37,7 +40,15 @@ export type ProceduralBodyKind =
   | 'pluto'
   | 'phobos'
   | 'deimos';
-export type SpacecraftKind = 'iss' | 'hubble' | 'gps' | 'commsat' | 'jwst' | 'voyager1';
+export type SpacecraftKind =
+  | 'iss'
+  | 'vostok1'
+  | 'hubble'
+  | 'gps'
+  | 'commsat'
+  | 'jwst'
+  | 'curiosity'
+  | 'voyager1';
 export type TextureQuality = '4k' | '2k';
 
 export const MILKY_WAY_TEXTURES: Record<TextureQuality, string> = {
@@ -70,6 +81,7 @@ export interface CelestialBodyData {
   parentId?: 'earth' | 'mars' | 'jupiter' | 'saturn';
   isStar?: boolean;
   isArtificial?: boolean;
+  isSurfaceObject?: boolean;
   isComet?: boolean;
   hideLabel?: boolean;
   surfaceGravityG?: number;
@@ -99,6 +111,7 @@ export interface CelestialBodyData {
   hdTexture?: string;
   proceduralKind?: ProceduralBodyKind;
   spacecraftKind?: SpacecraftKind;
+  modelPath?: string;
   nightTexture?: string;
   hdNightTexture?: string;
   cloudsTexture?: string;
@@ -124,6 +137,7 @@ export const REAL_ORBIT_AU: Partial<Record<CelestialBodyId, number>> = {
   venus: 0.723,
   earth: 1.0,
   mars: 1.524,
+  asteroid: 2.77,
   jupiter: 5.204,
   saturn: 9.583,
   uranus: 19.201,
@@ -166,6 +180,7 @@ export const PRIMARY_STRIP_IDS: CelestialBodyId[] = [
   'venus',
   'earth',
   'mars',
+  'asteroid',
   'jupiter',
   'saturn',
   'uranus',
@@ -359,11 +374,48 @@ export const SOLAR_SYSTEM_BODIES: CelestialBodyData[] = [
     hdTexture: 'textures/hd/4k_moon.jpg',
   },
   {
+    id: 'vostok1',
+    parentId: 'earth',
+    isArtificial: true,
+    hideLabel: true,
+    spacecraftKind: 'vostok1',
+    modelPath: './models/vostok1.glb',
+    name: { ru: 'Корабль «Восток-1»', en: 'Vostok 1' },
+    type: { ru: 'Первый пилотируемый корабль', en: 'First Crewed Spacecraft' },
+    description: {
+      ru: 'Легендарный советский космический корабль, на котором 12 апреля 1961 года Юрий Гагарин совершил первый в истории человечества орбитальный полёт вокруг Земли.',
+      en: 'The historic spacecraft aboard which Yuri Gagarin completed humanity’s first orbital spaceflight around Earth on April 12, 1961.',
+    },
+    fact: {
+      ru: 'Весь легендарный полёт «Востока-1» длился 108 минут — ровно один полный виток вокруг нашей планеты на высоте до 327 км.',
+      en: 'Vostok 1’s landmark mission lasted just 108 minutes, completing one full orbit around Earth at altitudes up to 327 km.',
+    },
+    stats: {
+      diameter: { ru: '4,4 × 2,4 м (шар 2,3 м)', en: '4.4 × 2.4 m (2.3 m sphere)' },
+      distance: { ru: '169–327 км (НОО)', en: '169–327 km (LEO)' },
+      orbitalPeriod: { ru: '108 мин (1 виток)', en: '108 min (1 orbit)' },
+      rotationPeriod: { ru: '28 260 км/ч (7,85 км/с)', en: '28,260 km/h (7.85 km/s)' },
+      temperature: { ru: '4,73 тонны', en: '4.73 metric tons' },
+      moons: { ru: '12 апреля 1961 г.', en: 'April 12, 1961' },
+    },
+    visualRadius: 0.08,
+    orbitRadius: 1.8,
+    orbitSpeed: 10.6,
+    rotationSpeed: 0,
+    axialTiltDeg: 0,
+    orbitInclinationDeg: 65.0,
+    initialAngle: 2.6,
+    accentColor: '#fb923c',
+    fallbackColor: '#cbd5e1',
+    texture: '',
+  },
+  {
     id: 'iss',
     parentId: 'earth',
     isArtificial: true,
     hideLabel: true,
     spacecraftKind: 'iss',
+    modelPath: './models/iss.glb',
     name: { ru: 'МКС', en: 'ISS' },
     type: { ru: 'Орбитальная станция', en: 'Space Station' },
     description: {
@@ -399,6 +451,7 @@ export const SOLAR_SYSTEM_BODIES: CelestialBodyData[] = [
     isArtificial: true,
     hideLabel: true,
     spacecraftKind: 'hubble',
+    modelPath: './models/hubble.glb',
     name: { ru: 'Телескоп «Хаббл»', en: 'Hubble Telescope' },
     type: { ru: 'Космический телескоп', en: 'Space Observatory' },
     description: {
@@ -504,6 +557,7 @@ export const SOLAR_SYSTEM_BODIES: CelestialBodyData[] = [
     isArtificial: true,
     hideLabel: true,
     spacecraftKind: 'jwst',
+    modelPath: './models/jwst.glb',
     name: { ru: 'Телескоп «Джеймс Уэбб»', en: 'James Webb (JWST)' },
     type: { ru: 'Инфракрасная обсерватория', en: 'Infrared Space Telescope' },
     description: {
@@ -569,8 +623,46 @@ export const SOLAR_SYSTEM_BODIES: CelestialBodyData[] = [
     atmosphereColor: '#d97b54',
   },
   {
+    id: 'curiosity',
+    parentId: 'mars',
+    isArtificial: true,
+    isSurfaceObject: true,
+    hideLabel: true,
+    spacecraftKind: 'curiosity',
+    modelPath: './models/curiosity.glb',
+    name: { ru: 'Марсоход «Кьюриосити»', en: 'Curiosity Rover' },
+    type: { ru: 'Марсоход на поверхности', en: 'Mars Surface Rover' },
+    description: {
+      ru: 'Шестиколёсная атомная научная лаборатория размером с автомобиль, исследующая кратер Гейла на поверхности Марса с августа 2012 года в поисках следов древних озёр и условий для жизни.',
+      en: 'A car-sized nuclear-powered robotic laboratory exploring Gale Crater on the surface of Mars since August 2012, investigating ancient lakes and past habitability.',
+    },
+    fact: {
+      ru: '«Кьюриосити» спустился на поверхность Марса на тросах с летающего «небесного крана» с реактивными двигателями и уже проехал по марсианским скалам более 32 км!',
+      en: 'Curiosity landed via a rocket-powered “sky crane” winch and has already driven more than 32 km across Martian bedrock and dunes.',
+    },
+    stats: {
+      diameter: { ru: '3,0 × 2,7 × 2,2 м', en: '3.0 × 2.7 × 2.2 m' },
+      distance: { ru: 'Кратер Гейла (Марс)', en: 'Gale Crater (Mars)' },
+      orbitalPeriod: { ru: 'Более 4 300 солов', en: '4,300+ Martian sols' },
+      rotationPeriod: { ru: 'до 0,14 км/ч (по грунту)', en: 'up to 0.14 km/h' },
+      temperature: { ru: '899 кг (РИТЭГ)', en: '899 kg (RTG)' },
+      moons: { ru: '2012 г. · Работает', en: '2012 · Active' },
+    },
+    visualRadius: 0.11,
+    orbitRadius: 0,
+    orbitSpeed: 0,
+    rotationSpeed: 0,
+    axialTiltDeg: 0,
+    orbitInclinationDeg: 0,
+    initialAngle: 0,
+    accentColor: '#fbbf24',
+    fallbackColor: '#e2e8f0',
+    texture: '',
+  },
+  {
     id: 'phobos',
     parentId: 'mars',
+    modelPath: './models/phobos.glb',
     name: { ru: 'Фобос', en: 'Phobos' },
     type: { ru: 'Спутник Марса', en: 'Moon of Mars' },
     description: {
@@ -606,6 +698,7 @@ export const SOLAR_SYSTEM_BODIES: CelestialBodyData[] = [
   {
     id: 'deimos',
     parentId: 'mars',
+    modelPath: './models/deimos.glb',
     name: { ru: 'Деймос', en: 'Deimos' },
     type: { ru: 'Спутник Марса', en: 'Moon of Mars' },
     description: {
@@ -637,6 +730,41 @@ export const SOLAR_SYSTEM_BODIES: CelestialBodyData[] = [
     fallbackColor: '#8d7d6e',
     texture: '',
     proceduralKind: 'deimos',
+  },
+  {
+    id: 'asteroid',
+    modelPath: './models/asteroid.glb',
+    name: { ru: 'Гигантский астероид', en: 'Giant Asteroid' },
+    type: { ru: 'Астероид Главного пояса', en: 'Main Belt Asteroid' },
+    description: {
+      ru: 'Крупное каменно-минеральное тело в самом сердце Главного пояса астероидов между орбитами Марса и Юпитера — древний «строительный блок» планет с редкими кристаллическими прожилками.',
+      en: 'A rugged rocky body orbiting inside the Main Asteroid Belt between Mars and Jupiter — an ancient planetary building block streaked with exotic mineral veins.',
+    },
+    fact: {
+      ru: 'В Главном поясе между Марсом и Юпитером вращаются миллионы астероидов, но их суммарная масса составляет лишь около 3% от массы нашей Луны!',
+      en: 'Although millions of asteroids orbit between Mars and Jupiter, their combined mass is only about 3% the mass of Earth’s Moon.',
+    },
+    stats: {
+      diameter: { ru: '~220 км', en: '~220 km' },
+      distance: { ru: '414 млн км (2,77 а.е.)', en: '414M km (2.77 AU)' },
+      orbitalPeriod: { ru: '4,6 года', en: '4.6 years' },
+      rotationPeriod: { ru: '~5,3 часа', en: '~5.3 hours' },
+      temperature: { ru: '-105 °C (средняя)', en: '-105 °C (average)' },
+      moons: { ru: 'Главный пояс', en: 'Main Belt' },
+    },
+    visualRadius: 0.72,
+    surfaceGravityG: 0.029,
+    orbitalPeriodYears: 4.6,
+    orbitRadius: 43.8,
+    orbitSpeed: 0.56,
+    rotationSpeed: 0.45,
+    axialTiltDeg: 14,
+    orbitInclinationDeg: 6.5,
+    initialAngle: 2.35,
+    accentColor: '#c084fc',
+    fallbackColor: '#7c5f99',
+    texture: '',
+    proceduralKind: 'phobos',
   },
   {
     id: 'jupiter',
@@ -1001,6 +1129,7 @@ export const SOLAR_SYSTEM_BODIES: CelestialBodyData[] = [
     isArtificial: true,
     hideLabel: false,
     spacecraftKind: 'voyager1',
+    modelPath: './models/voyager1.glb',
     name: { ru: 'Вояджер-1', en: 'Voyager 1' },
     type: { ru: 'Межзвёздный зонд', en: 'Interstellar Probe' },
     description: {
