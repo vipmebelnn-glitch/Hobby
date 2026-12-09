@@ -622,38 +622,6 @@ export const PLANET_DETAILS: Record<CelestialBodyId, CelestialBodyDetails> = {
       },
     ],
   },
-  commsat: {
-    overview: {
-      ru: 'Геостационарные спутники связи, телевещания и глобального мониторинга погоды движутся точно в плоскости экватора со скоростью вращения самой Земли. Для наземных параболических антенн такой аппарат всегда остаётся неподвижным в одной точке неба.',
-      en: 'Geostationary telecommunications and weather satellites orbit directly above the equator at the exact angular velocity of Earth’s spin, remaining fixed in the sky so ground dish antennas never need to track across the horizon.',
-    },
-    atmosphere: {
-      ru: 'Классическая геостационарная орбита (ГСО, орбита Кларка) лежит на высоте ровно 35 786 км над экватором. Изображения облачности и циклонов с такого удаления охватывают целое полушарие Земли в реальном времени.',
-      en: 'Located cleanly at 35,786 km altitude — the famous Clarke Belt — a geostationary orbit stays far clear of Earth’s atmosphere and keeps an entire hemisphere continuously in view for weather and broadcast coverage.',
-    },
-    structure: {
-      ru: 'Основу составляет призматический корпус с золотистой теплоизоляцией, два массивных параболических рефлектора диаметром 2–4 м для узконаправленных лучей (Ka/Ku/C-диапазон), электроракетные двигатели удержания точки стояния и развёртываемые крылья солнечных батарей длиной свыше 30 м.',
-      en: 'A thermal-blanketed bus carries two large deployable parabolic dish reflectors generating high-throughput Ku/Ka/C-band beams, electric ion thrusters for station-keeping, and wide solar wings spanning over 30 meters.',
-    },
-    exploration: {
-      ru: 'Идею геостационарной орбиты для всемирной связи ещё в 1945 году научно обосновал писатель и инженер Артур Кларк. Сегодня на ГСО работают сотни аппаратов — от спутникового интернета и морской связи до метеосерии GOES, Meteosat и «Электро-Л».',
-      en: 'Proposed by Arthur C. Clarke in 1945, the geostationary ring now hosts hundreds of relays powering broadband connectivity, maritime communications, and continuous weather tracking via GOES, Meteosat, and Elektro-L.',
-    },
-    facts: [
-      {
-        ru: 'Даже со скоростью света (300 000 км/с) радиосигналу нужно ~0,24 секунды, чтобы подняться на 35 786 км и вернуться на Землю — отсюда характерная задержка при спутниковой связи через ГСО.',
-        en: 'Even traveling at the speed of light, a radio round-trip to 35,786 km and back introduces a ~240 millisecond latency.',
-      },
-      {
-        ru: 'По окончании срока службы геостационарные спутники не сжигают в атмосфере, а переводят примерно на 300 км выше — на «орбиту захоронения», освобождая ценные позиции над экватором.',
-        en: 'At retirement, GEO satellites use their final fuel reserves to boost ~300 km higher into a graveyard orbit rather than deorbiting through the atmosphere.',
-      },
-      {
-        ru: 'На представленной 3D-сцене орбита спутников вокруг Земли показана в наглядном увеличенном масштабе — в реальности ГСО находится в 9 раз ближе к Земле, чем Луна (35 786 против 384 400 км).',
-        en: 'For visual clarity in this 3D model, Earth-orbit radii are compressed — in reality GEO sits nearly 11 times closer to Earth than the Moon (35,786 vs. 384,400 km).',
-      },
-    ],
-  },
   halley: {
     overview: {
       ru: 'Комета Галлея (официальное обозначение 1P/Halley) стала первой кометой, чья периодичность была научно доказана: Эдмонд Галлей в 1705 году сопоставил визиты 1531, 1607 и 1682 годов и предсказал её возвращение в 1758 году.',

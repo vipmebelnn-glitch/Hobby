@@ -24,6 +24,7 @@ import {
   type PlanetInstance,
 } from './PlanetFactory';
 import { createSkyboxAndStars, type SkyboxHandle } from './SkyboxAndStars';
+import { createMarsSurfaceDiorama, type SurfaceDioramaHandle } from './SpacecraftFactory';
 import { createSunSystem, type SunHandle } from './SunSystem';
 import { TextureLoaderSafe } from './TextureLoaderSafe';
 import { VrController, type VrBodyTarget } from './VrController';
@@ -104,6 +105,8 @@ export class SolarScene {
   private readonly comparisonLight: THREE.DirectionalLight;
   private readonly eclipseGroup: THREE.Group;
   private readonly eclipseCone: THREE.Mesh;
+  private curiosityDiorama: SurfaceDioramaHandle | null = null;
+  private curiosityReveal = 0;
   private readonly planets = new Map<CelestialBodyId, PlanetInstance>();
   private readonly pickTargets: THREE.Object3D[] = [];
   private readonly orbitLines: THREE.LineLoop[] = [];
@@ -247,6 +250,16 @@ export class SolarScene {
           );
           instance.axialGroup.rotation.set(0, 0, -tiltRad);
           parent.mesh.add(instance.orbitInclinationGroup);
+
+          if (body.id === 'curiosity') {
+            this.curiosityDiorama = createMarsSurfaceDiorama(parent.data.visualRadius);
+            instance.mesh.position.y = 0.012;
+            instance.axialGroup.add(this.curiosityDiorama.beaconSprite);
+            instance.axialGroup.add(this.curiosityDiorama.terrainGroup);
+            // From orbit show sparkling golden landing beacon; reveal rover + close-up Martian terrain when selected
+            instance.mesh.visible = false;
+            this.curiosityDiorama.terrainGroup.visible = false;
+          }
         } else if (parent) {
           parent.positionGroup.add(instance.orbitInclinationGroup);
         } else {
@@ -810,6 +823,29 @@ export class SolarScene {
       this.comets.update(deltaTime, paused, effectiveSpeed);
     }
 
+    if (this.curiosityDiorama) {
+      const curiosityInst = this.planets.get('curiosity');
+      const isFocused = this.selectedId === 'curiosity' && !this.comparisonMode;
+      const targetReveal = isFocused ? 1 : 0;
+      const step = deltaTime > 0 ? Math.min(1, deltaTime * 3.8) : 1;
+      this.curiosityReveal += (targetReveal - this.curiosityReveal) * step;
+      if (Math.abs(targetReveal - this.curiosityReveal) < 0.01) {
+        this.curiosityReveal = targetReveal;
+      }
+
+      const showCloseup = this.curiosityReveal > 0.02;
+      if (curiosityInst) {
+        curiosityInst.mesh.visible = showCloseup;
+        curiosityInst.mesh.scale.setScalar(Math.max(0.01, this.curiosityReveal));
+      }
+      this.curiosityDiorama.terrainGroup.visible = showCloseup;
+      this.curiosityDiorama.terrainGroup.scale.setScalar(Math.max(0.01, this.curiosityReveal));
+      this.curiosityDiorama.beaconSprite.visible = !isFocused && !this.comparisonMode;
+      if (this.curiosityDiorama.beaconSprite.visible) {
+        this.curiosityDiorama.updateBeacon(this.elapsedTime);
+      }
+    }
+
     if (!paused) {
       const baseOrbitFactor = 0.14;
       let earthDeltaRad = 0;
@@ -1051,6 +1087,7 @@ export class SolarScene {
     this.sun.dispose();
     this.asteroidBelt.dispose();
     this.comets.dispose();
+    this.curiosityDiorama?.dispose();
     for (const inst of this.planets.values()) {
       disposePlanetInstance(inst);
     }

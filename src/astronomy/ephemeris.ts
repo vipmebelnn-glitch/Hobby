@@ -36,7 +36,6 @@ const J2000_ELEMENTS: Partial<Record<CelestialBodyId, OrbitalElement>> = {
   vostok1: { l0: 150.0, n: 5800.0 },
   hubble: { l0: 120.0, n: 5430.0 },
   gps: { l0: 215.0, n: 720.0 },
-  commsat: { l0: 305.0, n: 360.985 },
   jwst: { l0: 255.0, n: 0.9856 },
   curiosity: { l0: 0.0, n: 0.0 },
   phobos: { l0: 50.0, n: 1128.84 },

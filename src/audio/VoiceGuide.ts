@@ -41,7 +41,8 @@ export function normalizeTextForSpeech(text: string, locale: 'ru' | 'en'): strin
       .replace(/\(MEO\)/gi, '')
       .replace(/\(ГСО\)/gi, '(геостационарная орбита)')
       .replace(/\b(\d{4})\s*г\./g, '$1 года')
-      .replace(/([−-])(\d)/g, 'минус $2')
+      .replace(/([А-Яа-яЁёA-Za-z])-(\d)/g, '$1 $2')
+      .replace(/(^|[\s(,])([−-])(\d)/g, '$1минус $3')
       .replace(/[«»"]/g, '');
   } else {
     out = out

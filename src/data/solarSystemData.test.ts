@@ -39,7 +39,6 @@ describe('Solar System Data, Ephemeris & Localization', () => {
       'iss',
       'hubble',
       'gps',
-      'commsat',
       'jwst',
       'mars',
       'curiosity',
@@ -237,7 +236,6 @@ describe('Solar System Data, Ephemeris & Localization', () => {
       'iss',
       'hubble',
       'gps',
-      'commsat',
       'jwst',
       'curiosity',
       'voyager1',
@@ -323,7 +321,14 @@ describe('Solar System Data, Ephemeris & Localization', () => {
       expect(isId3 || isMpegSync).toBe(true);
     }
 
-    const spokenRu = normalizeTextForSpeech('−180 °C, скорость 400 км/ч, МКС', 'ru');
+    const spokenRu = normalizeTextForSpeech(
+      'Восток-1 и Вояджер-1 при −180 °C, скорость 400 км/ч, МКС',
+      'ru',
+    );
+    expect(spokenRu).toContain('Восток 1');
+    expect(spokenRu).toContain('Вояджер 1');
+    expect(spokenRu).not.toContain('Восток минус 1');
+    expect(spokenRu).not.toContain('Вояджер минус 1');
     expect(spokenRu).toContain('минус 180 градусов Цельсия');
     expect(spokenRu).toContain('400 километров в час');
     expect(spokenRu).toContain('Эм Ка Эс');

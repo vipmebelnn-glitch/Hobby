@@ -21,7 +21,6 @@ export type CelestialBodyId =
   | 'vostok1'
   | 'hubble'
   | 'gps'
-  | 'commsat'
   | 'jwst'
   | 'curiosity'
   | 'phobos'
@@ -45,7 +44,6 @@ export type SpacecraftKind =
   | 'vostok1'
   | 'hubble'
   | 'gps'
-  | 'commsat'
   | 'jwst'
   | 'curiosity'
   | 'voyager1';
@@ -514,41 +512,6 @@ export const SOLAR_SYSTEM_BODIES: CelestialBodyData[] = [
     initialAngle: 3.75,
     accentColor: '#fbbf24',
     fallbackColor: '#d4a13a',
-    texture: '',
-  },
-  {
-    id: 'commsat',
-    parentId: 'earth',
-    isArtificial: true,
-    hideLabel: true,
-    spacecraftKind: 'commsat',
-    name: { ru: 'Спутник связи (ГСО)', en: 'Comms Satellite (GEO)' },
-    type: { ru: 'Геостационарный спутник', en: 'Geostationary Comms Sat' },
-    description: {
-      ru: 'Высокоорбитальный телекоммуникационный и метеорологический аппарат на экваториальной геостационарной орбите. Он «висит» над одной точкой Земли, обеспечивая ТВ, интернет и мониторинг ураганов.',
-      en: 'A high-altitude equatorial telecommunications and weather relay orbiting at Earth’s exact rotation rate, hovering fixed above one longitude to provide continuous links and storm tracking.',
-    },
-    fact: {
-      ru: 'Всего трёх геостационарных спутников, расставленных через 120° над экватором, достаточно для покрытия почти всей поверхности Земли за исключением приполярных широт.',
-      en: 'Just three geostationary satellites spaced 120° apart around the equator can cover nearly the entire populated Earth continuously.',
-    },
-    stats: {
-      diameter: { ru: '~25–35 м (размах)', en: '~25–35 m span' },
-      distance: { ru: '35 786 км (ГСО)', en: '35,786 km (GEO)' },
-      orbitalPeriod: { ru: '23 ч 56 мин', en: '23h 56m' },
-      rotationPeriod: { ru: '11 070 км/ч (3,07 км/с)', en: '11,070 km/h (3.07 km/s)' },
-      temperature: { ru: '~3–6 тонн', en: '~3–6 metric tons' },
-      moons: { ru: 'Экваториальная ГСО', en: 'Equatorial GEO' },
-    },
-    visualRadius: 0.1,
-    orbitRadius: 2.94,
-    orbitSpeed: 6.0,
-    rotationSpeed: 0,
-    axialTiltDeg: 0,
-    orbitInclinationDeg: 1.5,
-    initialAngle: 5.2,
-    accentColor: '#a78bfa',
-    fallbackColor: '#c4b5fd',
     texture: '',
   },
   {
