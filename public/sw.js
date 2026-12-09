@@ -23,8 +23,8 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Never intercept Range / MP3 streaming requests
-  if (request.headers.has('range') || url.pathname.endsWith('.mp3')) {
+  // Never intercept Range, MP3 streaming, or large GLB 3D model requests
+  if (request.headers.has('range') || url.pathname.endsWith('.mp3') || url.pathname.endsWith('.glb')) {
     return;
   }
 

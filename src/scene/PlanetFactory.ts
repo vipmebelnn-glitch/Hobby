@@ -560,6 +560,20 @@ export function disposePlanetInstance(instance: PlanetInstance): void {
       child.geometry.dispose();
       const mats = Array.isArray(child.material) ? child.material : [child.material];
       for (const mat of mats) {
+        if (mat instanceof THREE.MeshStandardMaterial) {
+          for (const tex of [
+            mat.map,
+            mat.normalMap,
+            mat.aoMap,
+            mat.roughnessMap,
+            mat.metalnessMap,
+            mat.emissiveMap,
+          ]) {
+            if (tex && !tex.userData?.shared) {
+              tex.dispose();
+            }
+          }
+        }
         mat.dispose();
       }
     }

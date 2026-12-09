@@ -382,4 +382,20 @@ describe('Solar System Data, Ephemeris & Localization', () => {
       expect(getScaledOrbitRadius(body, 1) / earthReal).toBeCloseTo(REAL_ORBIT_AU[id]!, 3);
     }
   });
+
+  it('ships a valid binary glTF 2.0 3D model for the ISS', () => {
+    const glbPath = path.resolve(currentDir, '../../public/models/iss.glb');
+    const buf = readFileSync(glbPath);
+    expect(buf.length).toBeGreaterThan(1024 * 1024);
+    expect(buf.readUInt32LE(0)).toBe(0x46546c67); // 'glTF'
+    expect(buf.readUInt32LE(4)).toBe(2); // glTF v2
+    expect(buf.readUInt32LE(8)).toBe(buf.length);
+    const jsonLen = buf.readUInt32LE(12);
+    const gltf = JSON.parse(buf.subarray(20, 20 + jsonLen).toString('utf8')) as {
+      meshes?: unknown[];
+      images?: unknown[];
+    };
+    expect(gltf.meshes?.length).toBeGreaterThan(50);
+    expect(gltf.images?.length).toBeGreaterThan(10);
+  });
 });

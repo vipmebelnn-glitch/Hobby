@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { SpacecraftKind } from '../data/solarSystemData';
 
 type SolarPalette = 'copper' | 'silicon';
@@ -49,6 +50,7 @@ function getSolarArrayTexture(palette: SolarPalette): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
+  tex.userData.shared = true;
   solarTextureCache.set(palette, tex);
   return tex;
 }
@@ -405,12 +407,83 @@ function buildVoyagerModel(): THREE.Group {
   return group;
 }
 
+function disposeTemporaryObject(root: THREE.Object3D): void {
+  root.traverse((child) => {
+    if (child instanceof THREE.Mesh) {
+      child.geometry.dispose();
+      const mats = Array.isArray(child.material) ? child.material : [child.material];
+      for (const mat of mats) {
+        mat.dispose();
+      }
+    }
+  });
+}
+
+function attachDetailedIssModel(
+  container: THREE.Group,
+  placeholder: THREE.Group,
+  visualRadius: number,
+): void {
+  const loader = new GLTFLoader();
+  loader.load(
+    './models/iss.glb',
+    (gltf) => {
+      const root = gltf.scene;
+      root.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(root);
+      const center = box.getCenter(new THREE.Vector3());
+      const size = box.getSize(new THREE.Vector3());
+      const maxDim = Math.max(size.x, size.y, size.z, 0.001);
+
+      root.position.sub(center);
+
+      root.traverse((child) => {
+        child.userData.bodyId = 'iss';
+        if (child instanceof THREE.Mesh) {
+          const mats = Array.isArray(child.material) ? child.material : [child.material];
+          for (const mat of mats) {
+            if (mat instanceof THREE.MeshStandardMaterial) {
+              mat.metalness = Math.min(mat.metalness, 0.45);
+              mat.roughness = Math.max(mat.roughness, 0.38);
+              if (mat.emissive.getHex() === 0x000000) {
+                mat.emissive.setHex(0x182234);
+                mat.emissiveIntensity = 0.28;
+              }
+              mat.needsUpdate = true;
+            }
+          }
+        }
+      });
+
+      const wrapper = new THREE.Group();
+      wrapper.userData.bodyId = 'iss';
+      wrapper.add(root);
+      wrapper.scale.setScalar((visualRadius * 2.1) / maxDim);
+      wrapper.rotation.set(0.18, 0.4, 0.12);
+
+      container.remove(placeholder);
+      disposeTemporaryObject(placeholder);
+      container.add(wrapper);
+    },
+    undefined,
+    () => {
+      // Keep procedural placeholder if GLB fails to load
+    },
+  );
+}
+
 export function createSpacecraftModel(kind: SpacecraftKind, visualRadius: number): THREE.Group {
+  if (kind === 'iss') {
+    const container = new THREE.Group();
+    const placeholder = buildIssModel();
+    placeholder.scale.setScalar(visualRadius);
+    container.add(placeholder);
+    attachDetailedIssModel(container, placeholder, visualRadius);
+    return container;
+  }
+
   let model: THREE.Group;
   switch (kind) {
-    case 'iss':
-      model = buildIssModel();
-      break;
     case 'hubble':
       model = buildHubbleModel();
       break;
