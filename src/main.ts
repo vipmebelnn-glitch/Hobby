@@ -81,6 +81,7 @@ function bootstrap(): void {
 
   const initialLocale = getLocale();
   document.documentElement.lang = initialLocale;
+  document.title = initialLocale === 'en' ? 'Solar System 3D' : 'Солнечная система 3D';
   loadingTitle.textContent = t('loadingTitle', initialLocale);
   loadingSubtitle.textContent = t('loadingText', initialLocale);
 

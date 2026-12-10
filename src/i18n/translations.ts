@@ -171,8 +171,30 @@ export type UiStringKey = keyof typeof UI_STRINGS;
 let currentLocale: Locale = readInitialLocale();
 const listeners = new Set<(locale: Locale) => void>();
 
+export function parseLocaleFromSearch(search: string): Locale | null {
+  try {
+    const params = new URLSearchParams(search);
+    const param = params.get('lang')?.trim().toLowerCase();
+    if (param === 'en' || param === 'ru') {
+      return param;
+    }
+  } catch {
+    // Ignore malformed query strings
+  }
+  return null;
+}
+
 function readInitialLocale(): Locale {
   if (typeof window === 'undefined') return 'ru';
+  const queryLocale = parseLocaleFromSearch(window.location.search);
+  if (queryLocale) {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, queryLocale);
+    } catch {
+      // Ignore storage access errors in restricted contexts
+    }
+    return queryLocale;
+  }
   try {
     const saved = window.localStorage.getItem(STORAGE_KEY);
     if (saved === 'ru' || saved === 'en') {
@@ -198,6 +220,7 @@ export function setLocale(locale: Locale): void {
       // Ignore storage access errors
     }
     document.documentElement.lang = locale;
+    document.title = locale === 'en' ? 'Solar System 3D' : 'Солнечная система 3D';
   }
   for (const listener of listeners) {
     listener(locale);

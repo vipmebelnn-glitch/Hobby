@@ -11,7 +11,7 @@ import {
   EARTH_ORBIT_DAYS,
   getBodyOrbitalAngleRad,
 } from '../astronomy/ephemeris';
-import { getAllUiKeys, getUiStringsDictionary } from '../i18n/translations';
+import { getAllUiKeys, getUiStringsDictionary, parseLocaleFromSearch } from '../i18n/translations';
 import { sliderToSpeed, speedToSlider } from '../ui/HudController';
 import {
   ASTEROID_BELT,
@@ -441,44 +441,67 @@ describe('Solar System Data, Ephemeris & Localization', () => {
     expect(marsLandBuf.readUInt32LE(8)).toBe(marsLandBuf.length);
   });
 
-  it('ships valid 1200x630 Open Graph cover image and social preview meta tags', () => {
-    const ogPath = path.resolve(currentDir, '../../public/og-cover.jpg');
-    const buf = readFileSync(ogPath);
-    expect(buf[0]).toBe(0xff);
-    expect(buf[1]).toBe(0xd8);
-    expect(buf.length).toBeGreaterThan(20 * 1024);
-    expect(buf.length).toBeLessThan(512 * 1024);
+  it('ships valid 1200x630 Open Graph cover images (RU & EN) and social preview pages', () => {
+    const readJpegSize = (relPath: string): { width: number; height: number; bytes: number } => {
+      const buf = readFileSync(path.resolve(currentDir, relPath));
+      expect(buf[0]).toBe(0xff);
+      expect(buf[1]).toBe(0xd8);
+      expect(buf.length).toBeGreaterThan(20 * 1024);
+      expect(buf.length).toBeLessThan(512 * 1024);
 
-    // Parse JPEG SOF0/SOF1/SOF2 marker to verify exact 1200x630 dimensions
-    let offset = 2;
-    let width = 0;
-    let height = 0;
-    while (offset + 4 < buf.length) {
-      if (buf[offset] !== 0xff) {
-        offset += 1;
-        continue;
+      let offset = 2;
+      let width = 0;
+      let height = 0;
+      while (offset + 4 < buf.length) {
+        if (buf[offset] !== 0xff) {
+          offset += 1;
+          continue;
+        }
+        const marker = buf[offset + 1];
+        if (marker === 0xc0 || marker === 0xc1 || marker === 0xc2) {
+          height = buf.readUInt16BE(offset + 5);
+          width = buf.readUInt16BE(offset + 7);
+          break;
+        }
+        if (marker === 0xd8 || marker === 0xd9 || (marker >= 0xd0 && marker <= 0xd7)) {
+          offset += 2;
+          continue;
+        }
+        const segLen = buf.readUInt16BE(offset + 2);
+        offset += 2 + segLen;
       }
-      const marker = buf[offset + 1];
-      if (marker === 0xc0 || marker === 0xc1 || marker === 0xc2) {
-        height = buf.readUInt16BE(offset + 5);
-        width = buf.readUInt16BE(offset + 7);
-        break;
-      }
-      if (marker === 0xd8 || marker === 0xd9 || (marker >= 0xd0 && marker <= 0xd7)) {
-        offset += 2;
-        continue;
-      }
-      const segLen = buf.readUInt16BE(offset + 2);
-      offset += 2 + segLen;
-    }
-    expect(width).toBe(1200);
-    expect(height).toBe(630);
+      return { width, height, bytes: buf.length };
+    };
 
-    const html = readFileSync(path.resolve(currentDir, '../../index.html'), 'utf8');
-    expect(html).toContain('property="og:image"');
-    expect(html).toContain('content="https://vipmebelnn-glitch.github.io/Solar-System-3D/og-cover.jpg"');
-    expect(html).toContain('property="og:image:width" content="1200"');
-    expect(html).toContain('property="og:image:height" content="630"');
-    expect(html).toContain('name="twitter:card" content="summary_large_image"');
+    const ruCover = readJpegSize('../../public/og-cover.jpg');
+    expect(ruCover.width).toBe(1200);
+    expect(ruCover.height).toBe(630);
+
+    const enCover = readJpegSize('../../public/og-cover-en.jpg');
+    expect(enCover.width).toBe(1200);
+    expect(enCover.height).toBe(630);
+
+    const htmlRu = readFileSync(path.resolve(currentDir, '../../index.html'), 'utf8');
+    expect(htmlRu).toContain('property="og:image"');
+    expect(htmlRu).toContain('content="https://vipmebelnn-glitch.github.io/Solar-System-3D/og-cover.jpg"');
+    expect(htmlRu).toContain('property="og:image:width" content="1200"');
+    expect(htmlRu).toContain('property="og:image:height" content="630"');
+    expect(htmlRu).toContain('name="twitter:card" content="summary_large_image"');
+
+    const htmlEn = readFileSync(path.resolve(currentDir, '../../public/en/index.html'), 'utf8');
+    expect(htmlEn).toContain('<html lang="en">');
+    expect(htmlEn).toContain('property="og:locale" content="en_US"');
+    expect(htmlEn).toContain('content="https://vipmebelnn-glitch.github.io/Solar-System-3D/og-cover-en.jpg"');
+    expect(htmlEn).toContain('property="og:url" content="https://vipmebelnn-glitch.github.io/Solar-System-3D/en/"');
+    expect(htmlEn).toContain('name="twitter:card" content="summary_large_image"');
+    expect(htmlEn).toContain("window.location.replace('../?lang=en')");
+    // Must NOT use meta refresh so social crawlers read English OG tags instead of following redirect to RU index
+    expect(htmlEn.toLowerCase()).not.toContain('http-equiv="refresh"');
+
+    expect(parseLocaleFromSearch('?lang=en')).toBe('en');
+    expect(parseLocaleFromSearch('?lang=EN')).toBe('en');
+    expect(parseLocaleFromSearch('?lang=ru')).toBe('ru');
+    expect(parseLocaleFromSearch('?foo=bar')).toBeNull();
+    expect(parseLocaleFromSearch('')).toBeNull();
   });
 });
