@@ -240,23 +240,17 @@ export class SolarScene {
       if (body.parentId) {
         const parent = this.planets.get(body.parentId);
         if (parent && body.isSurfaceObject) {
-          // Mount upright on Mars's sunlit upper northern plains (~73 deg N) so rover spins with crust while staying visible above horizon
-          const mountRadius = parent.data.visualRadius - 0.004;
-          const tiltRad = 0.296;
-          instance.positionGroup.position.set(
-            Math.sin(tiltRad) * mountRadius,
-            Math.cos(tiltRad) * mountRadius,
-            0,
-          );
-          instance.axialGroup.rotation.set(0, 0, -tiltRad);
-          parent.mesh.add(instance.orbitInclinationGroup);
+          // Mount on parent's axialGroup (+Y northern plateau) so the canyon & rover stay rock-steady for camera fly-to
+          const mountRadius = parent.data.visualRadius + 0.012;
+          instance.positionGroup.position.set(0, mountRadius, 0);
+          instance.axialGroup.rotation.set(0, 0, 0);
+          parent.axialGroup.add(instance.orbitInclinationGroup);
 
           if (body.id === 'curiosity') {
             this.curiosityDiorama = createMarsSurfaceDiorama(parent.data.visualRadius);
-            instance.mesh.position.y = 0.012;
             instance.axialGroup.add(this.curiosityDiorama.beaconSprite);
             instance.axialGroup.add(this.curiosityDiorama.terrainGroup);
-            // From orbit show sparkling golden landing beacon; reveal rover + close-up Martian terrain when selected
+            // From orbit show sparkling golden landing beacon; reveal rover + close-up Martian canyon when selected
             instance.mesh.visible = false;
             this.curiosityDiorama.terrainGroup.visible = false;
           }
@@ -340,13 +334,26 @@ export class SolarScene {
           return {
             data: inst.data,
             displayRadius: this.comparisonMode ? COMPARISON_RADII[inst.data.id] : undefined,
-            getWorldPosition: (out) => inst.positionGroup.getWorldPosition(out),
+            getWorldPosition: (out) => {
+              inst.positionGroup.getWorldPosition(out);
+              if (parentInst) {
+                const up = new THREE.Vector3(0, 1, 0)
+                  .transformDirection(inst.axialGroup.matrixWorld)
+                  .normalize();
+                out.addScaledVector(up, 0.008);
+              }
+              return out;
+            },
             getSurfaceNormal: parentInst
               ? (out) => {
-                  inst.positionGroup.getWorldPosition(out);
-                  const parentPos = parentInst.positionGroup.getWorldPosition(new THREE.Vector3());
-                  out.sub(parentPos);
-                  return out.lengthSq() > 0.0001 ? out.normalize() : out.set(0, 1, 0);
+                  inst.axialGroup.updateMatrixWorld(true);
+                  return out.set(0, 1, 0).transformDirection(inst.axialGroup.matrixWorld).normalize();
+                }
+              : undefined,
+            getSurfaceForward: parentInst
+              ? (out) => {
+                  inst.axialGroup.updateMatrixWorld(true);
+                  return out.set(0, 0, 1).transformDirection(inst.axialGroup.matrixWorld).normalize();
                 }
               : undefined,
           };
@@ -456,6 +463,14 @@ export class SolarScene {
     const inVr = this.vrController.isPresenting();
     const preserveAnchor = Boolean(options?.preserveVrAnchor);
 
+    const isSurfaceMacro = id === 'curiosity';
+    const desiredNear = isSurfaceMacro ? 0.003 : 0.05;
+    if (this.camera.near !== desiredNear) {
+      this.camera.near = desiredNear;
+      this.camera.updateProjectionMatrix();
+    }
+    this.controls.minDistance = isSurfaceMacro ? 0.022 : 0.32;
+
     if (id === null) {
       this.selectedId = null;
       if (inVr) {
@@ -517,13 +532,27 @@ export class SolarScene {
       const target: FocusTarget = {
         data: inst.data,
         displayRadius: this.comparisonMode ? COMPARISON_RADII[inst.data.id] : undefined,
-        getWorldPosition: (out) => inst.positionGroup.getWorldPosition(out),
+        getWorldPosition: (out) => {
+          inst.positionGroup.getWorldPosition(out);
+          if (parentInst) {
+            inst.axialGroup.updateMatrixWorld(true);
+            const up = new THREE.Vector3(0, 1, 0)
+              .transformDirection(inst.axialGroup.matrixWorld)
+              .normalize();
+            out.addScaledVector(up, 0.008);
+          }
+          return out;
+        },
         getSurfaceNormal: parentInst
           ? (out) => {
-              inst.positionGroup.getWorldPosition(out);
-              const parentPos = parentInst.positionGroup.getWorldPosition(new THREE.Vector3());
-              out.sub(parentPos);
-              return out.lengthSq() > 0.0001 ? out.normalize() : out.set(0, 1, 0);
+              inst.axialGroup.updateMatrixWorld(true);
+              return out.set(0, 1, 0).transformDirection(inst.axialGroup.matrixWorld).normalize();
+            }
+          : undefined,
+        getSurfaceForward: parentInst
+          ? (out) => {
+              inst.axialGroup.updateMatrixWorld(true);
+              return out.set(0, 0, 1).transformDirection(inst.axialGroup.matrixWorld).normalize();
             }
           : undefined,
       };
@@ -670,14 +699,9 @@ export class SolarScene {
         if (inst.data.isSurfaceObject && inst.data.parentId) {
           const parentInst = this.planets.get(inst.data.parentId);
           if (parentInst) {
-            const mountRadius = parentInst.data.visualRadius - 0.004;
-            const tiltRad = 0.296;
-            inst.positionGroup.position.set(
-              Math.sin(tiltRad) * mountRadius,
-              Math.cos(tiltRad) * mountRadius,
-              0,
-            );
-            inst.axialGroup.rotation.set(0, 0, -tiltRad);
+            const mountRadius = parentInst.data.visualRadius + 0.012;
+            inst.positionGroup.position.set(0, mountRadius, 0);
+            inst.axialGroup.rotation.set(0, 0, 0);
           }
         } else {
           const scaledR = getScaledOrbitRadius(inst.data, this.orbitScale);
@@ -825,6 +849,7 @@ export class SolarScene {
 
     if (this.curiosityDiorama) {
       const curiosityInst = this.planets.get('curiosity');
+      const marsInst = this.planets.get('mars');
       const isFocused = this.selectedId === 'curiosity' && !this.comparisonMode;
       const targetReveal = isFocused ? 1 : 0;
       const step = deltaTime > 0 ? Math.min(1, deltaTime * 3.8) : 1;
@@ -834,12 +859,20 @@ export class SolarScene {
       }
 
       const showCloseup = this.curiosityReveal > 0.02;
+      const hideGlobalMars = this.curiosityReveal > 0.45 && !this.comparisonMode;
+      if (marsInst) {
+        marsInst.mesh.visible = !hideGlobalMars;
+        if (marsInst.atmosphereMesh) {
+          marsInst.atmosphereMesh.visible = !hideGlobalMars;
+        }
+      }
       if (curiosityInst) {
         curiosityInst.mesh.visible = showCloseup;
         curiosityInst.mesh.scale.setScalar(Math.max(0.01, this.curiosityReveal));
       }
       this.curiosityDiorama.terrainGroup.visible = showCloseup;
       this.curiosityDiorama.terrainGroup.scale.setScalar(Math.max(0.01, this.curiosityReveal));
+      this.curiosityDiorama.canyonLight.visible = showCloseup;
       this.curiosityDiorama.beaconSprite.visible = !isFocused && !this.comparisonMode;
       if (this.curiosityDiorama.beaconSprite.visible) {
         this.curiosityDiorama.updateBeacon(this.elapsedTime);

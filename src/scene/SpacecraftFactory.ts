@@ -504,14 +504,15 @@ const SPACECRAFT_GLB_CONFIG: Partial<
   vostok1: { mult: 2.0, rot: [0, 0, 0] },
   hubble: { mult: 2.15, rot: [0.22, -0.35, 0.12] },
   jwst: { mult: 2.3, rot: [0.22, 0.45, 0.1] },
-  // 24584_Curiosity_static.glb is native Y-up (wheels at min.y, mast pointing +Y)
-  curiosity: { mult: 2.1, alignBottom: true, rot: [0, 0.45, 0] },
+  // 24584_Curiosity_static.glb is native Y-up; keep sleek (~0.020u) so the Martian canyon towers over it
+  curiosity: { mult: 0.18, alignBottom: true, rot: [0, 0.55, 0] },
   voyager1: { mult: 2.3, rot: [0.28, -0.35, 0.16] },
 };
 
 export interface SurfaceDioramaHandle {
   beaconSprite: THREE.Sprite;
   terrainGroup: THREE.Group;
+  canyonLight: THREE.PointLight;
   updateBeacon: (elapsedTime: number) => void;
   dispose: () => void;
 }
@@ -553,146 +554,7 @@ function createSparkleTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-function createMarsTerrainTextures(): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture } {
-  const size = 1024;
-  const diffCanvas = document.createElement('canvas');
-  diffCanvas.width = size;
-  diffCanvas.height = size;
-  const dCtx = diffCanvas.getContext('2d')!;
-
-  const bumpCanvas = document.createElement('canvas');
-  bumpCanvas.width = size;
-  bumpCanvas.height = size;
-  const bCtx = bumpCanvas.getContext('2d')!;
-
-  // Base Gale Crater ochre/terracotta sand
-  const baseGrad = dCtx.createRadialGradient(size / 2, size / 2, size * 0.05, size / 2, size / 2, size * 0.5);
-  baseGrad.addColorStop(0.0, '#c67349');
-  baseGrad.addColorStop(0.55, '#b15c36');
-  baseGrad.addColorStop(0.88, '#954929');
-  baseGrad.addColorStop(1.0, '#7c3b22');
-  dCtx.fillStyle = baseGrad;
-  dCtx.fillRect(0, 0, size, size);
-
-  bCtx.fillStyle = '#808080';
-  bCtx.fillRect(0, 0, size, size);
-
-  // Deterministic PRNG for consistent Martian soil grain & ripples
-  let seed = 4217;
-  const rand = (): number => {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
-
-  // Wind-sculpted sand ripples
-  for (let y = 0; y < size; y += 6) {
-    const wave = Math.sin(y * 0.055) * 14;
-    dCtx.strokeStyle = y % 12 === 0 ? 'rgba(222, 146, 98, 0.16)' : 'rgba(98, 42, 22, 0.15)';
-    dCtx.lineWidth = 3.5;
-    dCtx.beginPath();
-    dCtx.moveTo(0, y);
-    for (let x = 0; x <= size; x += 64) {
-      dCtx.lineTo(x, y + Math.sin(x * 0.015 + y * 0.02) * 8 + wave * 0.25);
-    }
-    dCtx.stroke();
-
-    bCtx.strokeStyle = y % 12 === 0 ? 'rgba(215, 215, 215, 0.28)' : 'rgba(45, 45, 45, 0.26)';
-    bCtx.lineWidth = 4;
-    bCtx.beginPath();
-    bCtx.moveTo(0, y);
-    for (let x = 0; x <= size; x += 64) {
-      bCtx.lineTo(x, y + Math.sin(x * 0.015 + y * 0.02) * 8 + wave * 0.25);
-    }
-    bCtx.stroke();
-  }
-
-  // Fine mineral dust & dark basalt pebbles
-  for (let i = 0; i < 6500; i++) {
-    const x = rand() * size;
-    const y = rand() * size;
-    const r = 0.8 + rand() * 3.2;
-    const dark = rand() > 0.45;
-    dCtx.fillStyle = dark ? 'rgba(72, 32, 18, 0.28)' : 'rgba(232, 162, 114, 0.24)';
-    dCtx.beginPath();
-    dCtx.arc(x, y, r, 0, Math.PI * 2);
-    dCtx.fill();
-
-    bCtx.fillStyle = dark ? 'rgba(50, 50, 50, 0.35)' : 'rgba(220, 220, 220, 0.35)';
-    bCtx.beginPath();
-    bCtx.arc(x, y, r, 0, Math.PI * 2);
-    bCtx.fill();
-  }
-
-  // Small weathered craterlets around the landing site
-  for (let i = 0; i < 12; i++) {
-    const angle = rand() * Math.PI * 2;
-    const dist = size * (0.18 + rand() * 0.26);
-    const cx = size / 2 + Math.cos(angle) * dist;
-    const cy = size / 2 + Math.sin(angle) * dist;
-    const cr = 14 + rand() * 28;
-
-    const cGrad = dCtx.createRadialGradient(cx, cy, cr * 0.15, cx, cy, cr);
-    cGrad.addColorStop(0.0, 'rgba(84, 38, 22, 0.42)');
-    cGrad.addColorStop(0.7, 'rgba(132, 64, 36, 0.16)');
-    cGrad.addColorStop(0.88, 'rgba(228, 152, 102, 0.32)');
-    cGrad.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
-    dCtx.fillStyle = cGrad;
-    dCtx.beginPath();
-    dCtx.arc(cx, cy, cr, 0, Math.PI * 2);
-    dCtx.fill();
-
-    const bGrad = bCtx.createRadialGradient(cx, cy, cr * 0.15, cx, cy, cr);
-    bGrad.addColorStop(0.0, 'rgba(30, 30, 30, 0.6)');
-    bGrad.addColorStop(0.82, 'rgba(230, 230, 230, 0.5)');
-    bGrad.addColorStop(1.0, 'rgba(128, 128, 128, 0.0)');
-    bCtx.fillStyle = bGrad;
-    bCtx.beginPath();
-    bCtx.arc(cx, cy, cr, 0, Math.PI * 2);
-    bCtx.fill();
-  }
-
-  // Twin Curiosity rover wheel tracks trailing behind center
-  dCtx.save();
-  bCtx.save();
-  dCtx.translate(size / 2, size / 2);
-  bCtx.translate(size / 2, size / 2);
-  dCtx.rotate(-0.45);
-  bCtx.rotate(-0.45);
-  for (const offset of [-48, 48]) {
-    dCtx.fillStyle = 'rgba(78, 34, 18, 0.42)';
-    bCtx.fillStyle = 'rgba(42, 42, 42, 0.65)';
-    for (let t = 28; t < 290; t += 14) {
-      const fade = Math.max(0, 1 - t / 310);
-      dCtx.globalAlpha = fade * 0.65;
-      bCtx.globalAlpha = fade * 0.75;
-      dCtx.fillRect(offset - 12, t, 24, 7);
-      bCtx.fillRect(offset - 12, t, 24, 7);
-    }
-  }
-  dCtx.restore();
-  bCtx.restore();
-
-  // Soft circular alpha edge fade so the close-up patch blends seamlessly into Mars's sphere
-  dCtx.globalCompositeOperation = 'destination-in';
-  const maskGrad = dCtx.createRadialGradient(size / 2, size / 2, size * 0.3, size / 2, size / 2, size * 0.49);
-  maskGrad.addColorStop(0.0, 'rgba(255,255,255,1)');
-  maskGrad.addColorStop(0.72, 'rgba(255,255,255,0.96)');
-  maskGrad.addColorStop(1.0, 'rgba(255,255,255,0)');
-  dCtx.fillStyle = maskGrad;
-  dCtx.fillRect(0, 0, size, size);
-  dCtx.globalCompositeOperation = 'source-over';
-
-  const map = new THREE.CanvasTexture(diffCanvas);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 4;
-
-  const bumpMap = new THREE.CanvasTexture(bumpCanvas);
-  bumpMap.anisotropy = 4;
-
-  return { map, bumpMap };
-}
-
-export function createMarsSurfaceDiorama(marsRadius: number): SurfaceDioramaHandle {
+export function createMarsSurfaceDiorama(_marsRadius: number): SurfaceDioramaHandle {
   // 1. Sparkling golden landing-site beacon visible from Mars orbit
   const sparkleTex = createSparkleTexture();
   const beaconMat = new THREE.SpriteMaterial({
@@ -703,139 +565,119 @@ export function createMarsSurfaceDiorama(marsRadius: number): SurfaceDioramaHand
     depthWrite: false,
   });
   const beaconSprite = new THREE.Sprite(beaconMat);
-  beaconSprite.position.set(0, 0.055, 0);
+  beaconSprite.position.set(0, 0.028, 0);
   beaconSprite.scale.setScalar(0.14);
   beaconSprite.userData.bodyId = 'curiosity';
 
-  // 2. Detailed close-up Martian surface patch + scattered 3D boulders
+  // 2. Real 3D Martian Canyon Landscape (mars_landscape.glb) + warm canyon sun fill light
   const terrainGroup = new THREE.Group();
-  const patchRadius = 0.64;
-  const radialSegs = 48;
-  const ringSegs = 20;
 
-  const positions: number[] = [];
-  const uvs: number[] = [];
-  const indices: number[] = [];
+  // Warm local Martian sunlight illuminating the canyon walls & rover during close-up view
+  const canyonLight = new THREE.PointLight(0xffdfc2, 1.9, 2.2, 0.4);
+  canyonLight.position.set(0.32, 0.42, 0.36);
+  canyonLight.visible = false;
+  terrainGroup.add(canyonLight);
 
-  const getReliefY = (x: number, z: number): number => {
-    const r = Math.hypot(x, z);
-    // Curve gently to hug Mars's sphere underneath while staying cleanly above it (zero z-fighting)
-    const sphereDrop = marsRadius - Math.sqrt(Math.max(0.05, marsRadius * marsRadius - r * r));
-    const padBlend = THREE.MathUtils.smoothstep(r, 0.13, 0.24);
-    const relief =
-      padBlend *
-      (0.014 * Math.sin(x * 13.5 + z * 9.2) +
-        0.01 * Math.cos(x * 21.0 - z * 16.4) +
-        0.006 * Math.sin(r * 28.0));
-    return 0.012 - sphereDrop * 0.9 + relief;
-  };
-
-  for (let ring = 0; ring <= ringSegs; ring++) {
-    const rFrac = ring / ringSegs;
-    const r = rFrac * patchRadius;
-    for (let seg = 0; seg <= radialSegs; seg++) {
-      const theta = (seg / radialSegs) * Math.PI * 2;
-      const x = Math.cos(theta) * r;
-      const z = Math.sin(theta) * r;
-      const y = getReliefY(x, z);
-      positions.push(x, y, z);
-      uvs.push(0.5 + x / (patchRadius * 2), 0.5 + z / (patchRadius * 2));
-    }
-  }
-
-  const stride = radialSegs + 1;
-  for (let ring = 0; ring < ringSegs; ring++) {
-    for (let seg = 0; seg < radialSegs; seg++) {
-      const a = ring * stride + seg;
-      const b = a + 1;
-      const c = a + stride;
-      const d = c + 1;
-      // Front face points +Y (upward from Mars surface)
-      indices.push(a, b, c, b, d, c);
-    }
-  }
-
-  const terrainGeo = new THREE.BufferGeometry();
-  terrainGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  terrainGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  terrainGeo.setIndex(indices);
-  terrainGeo.computeVertexNormals();
-
-  const { map, bumpMap } = createMarsTerrainTextures();
-  const terrainMat = new THREE.MeshStandardMaterial({
-    map,
-    bumpMap,
-    bumpScale: 0.022,
-    roughness: 0.94,
-    metalness: 0.04,
+  // Instant subtle shadow pad directly beneath Curiosity's 6 wheels
+  const shadowGeo = new THREE.CircleGeometry(0.019, 24);
+  shadowGeo.rotateX(-Math.PI / 2);
+  const shadowMat = new THREE.MeshBasicMaterial({
+    color: 0x1a0a05,
     transparent: true,
-    depthWrite: true,
-    polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -1,
-    emissive: new THREE.Color(0x2d140b),
-    emissiveIntensity: 0.22,
+    opacity: 0.48,
+    depthWrite: false,
   });
-  const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
-  terrainMesh.userData.bodyId = 'curiosity';
-  terrainGroup.add(terrainMesh);
+  const shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
+  shadowMesh.position.set(0, 0.0005, 0);
+  terrainGroup.add(shadowMesh);
 
-  // 22 craggy 3D Martian boulders scattered naturally around Curiosity
-  const rockGeo = new THREE.DodecahedronGeometry(1, 0);
-  const rPos = rockGeo.attributes.position;
-  for (let i = 0; i < rPos.count; i++) {
-    const rx = rPos.getX(i);
-    const ry = rPos.getY(i);
-    const rz = rPos.getZ(i);
-    const n = 1 + 0.24 * Math.sin(rx * 5.2 + ry * 3.7) * Math.cos(rz * 4.8);
-    rPos.setXYZ(i, rx * n * 1.15, ry * n * 0.68, rz * n * 0.95);
-  }
-  rockGeo.computeVertexNormals();
+  let loadedLandscape: THREE.Object3D | null = null;
 
-  const rockMat = new THREE.MeshStandardMaterial({
-    color: 0x9c4e30,
-    roughness: 0.95,
-    metalness: 0.06,
-    emissive: new THREE.Color(0x220f08),
-    emissiveIntensity: 0.18,
-  });
+  sharedGltfLoader.load(
+    './models/mars_landscape.glb',
+    (gltf) => {
+      const root = gltf.scene;
+      // Remove any embedded GLB cameras/lights so they don't interfere with scene lighting
+      const extrasToRemove: THREE.Object3D[] = [];
+      root.traverse((child) => {
+        if (child instanceof THREE.Camera || child instanceof THREE.Light) {
+          extrasToRemove.push(child);
+        }
+      });
+      for (const extra of extrasToRemove) {
+        extra.parent?.remove(extra);
+      }
 
-  const rockCount = 22;
-  const rocksMesh = new THREE.InstancedMesh(rockGeo, rockMat, rockCount);
-  const dummy = new THREE.Object3D();
-  const rockColor = new THREE.Color();
-  let rockSeed = 9001;
-  const nextRand = (): number => {
-    rockSeed = (rockSeed * 1664525 + 1013904223) >>> 0;
-    return rockSeed / 4294967296;
-  };
+      root.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(root);
+      const center = box.getCenter(new THREE.Vector3());
+      const size = box.getSize(new THREE.Vector3());
+      const maxXZ = Math.max(size.x, size.z, 0.001);
 
-  for (let i = 0; i < rockCount; i++) {
-    const angle = (i / rockCount) * Math.PI * 2 + (nextRand() - 0.5) * 0.35;
-    const dist = 0.17 + nextRand() * 0.31;
-    const x = Math.cos(angle) * dist;
-    const z = Math.sin(angle) * dist;
-    const s = 0.011 + Math.pow(nextRand(), 1.8) * 0.032;
-    const y = getReliefY(x, z) + s * 0.32;
+      // Scale canyon to ~1.55u wide (~78x wider than Curiosity so the rover feels genuinely small inside a vast Martian canyon)
+      const targetWidth = 1.55;
+      const scale = targetWidth / maxXZ;
 
-    dummy.position.set(x, y, z);
-    dummy.rotation.set(nextRand() * Math.PI, nextRand() * Math.PI, nextRand() * Math.PI);
-    dummy.scale.set(s * (0.8 + nextRand() * 0.6), s * (0.65 + nextRand() * 0.5), s * (0.8 + nextRand() * 0.6));
-    dummy.updateMatrix();
-    rocksMesh.setMatrixAt(i, dummy.matrix);
+      const wrapper = new THREE.Group();
+      wrapper.add(root);
+      wrapper.scale.setScalar(scale);
 
-    const shade = 0.62 + nextRand() * 0.52;
-    rockColor.setRGB(0.68 * shade, 0.36 * shade, 0.24 * shade);
-    rocksMesh.setColorAt(i, rockColor);
-  }
-  rocksMesh.instanceMatrix.needsUpdate = true;
-  if (rocksMesh.instanceColor) rocksMesh.instanceColor.needsUpdate = true;
-  rocksMesh.userData.bodyId = 'curiosity';
-  terrainGroup.add(rocksMesh);
+      // Align the flat sunlit valley mouth (uX=-0.199, uZ=+0.319 -> X=-1060, Z=+1700) right under Curiosity (0, 0)
+      const valleyOffsetX = center.x + size.x * -0.199;
+      const valleyOffsetZ = center.z + size.z * 0.319;
+      root.position.set(-valleyOffsetX, -box.min.y, -valleyOffsetZ);
+      wrapper.updateMatrixWorld(true);
+
+      // Raycast across Curiosity's 6-wheel footprint and seat the highest wheel-contact point at y = 0 so no wheel sinks into rock
+      const probeOffsets: Array<[number, number]> = [
+        [0, 0],
+        [-0.008, -0.008],
+        [0.008, -0.008],
+        [-0.008, 0.008],
+        [0.008, 0.008],
+      ];
+      let highestY = -Infinity;
+      const raycaster = new THREE.Raycaster();
+      for (const [px, pz] of probeOffsets) {
+        raycaster.set(new THREE.Vector3(px, 2.0, pz), new THREE.Vector3(0, -1, 0));
+        const hits = raycaster.intersectObject(wrapper, true);
+        if (hits.length > 0 && hits[0].point.y > highestY) {
+          highestY = hits[0].point.y;
+        }
+      }
+      if (Number.isFinite(highestY)) {
+        wrapper.position.y -= highestY + 0.0006;
+      }
+
+      wrapper.traverse((child) => {
+        child.userData.bodyId = 'curiosity';
+        if (child instanceof THREE.Mesh) {
+          const mats = Array.isArray(child.material) ? child.material : [child.material];
+          for (const mat of mats) {
+            if (mat instanceof THREE.MeshStandardMaterial) {
+              mat.roughness = Math.max(mat.roughness, 0.88);
+              mat.metalness = Math.min(mat.metalness, 0.08);
+              mat.emissive.setHex(0x241008);
+              mat.emissiveIntensity = 0.24;
+              mat.needsUpdate = true;
+            }
+          }
+        }
+      });
+
+      loadedLandscape = wrapper;
+      terrainGroup.add(wrapper);
+    },
+    undefined,
+    () => {
+      // Ignore load error; fallback cleanly to Mars globe
+    },
+  );
 
   return {
     beaconSprite,
     terrainGroup,
+    canyonLight,
     updateBeacon(elapsedTime: number) {
       const pulse = 0.5 + 0.5 * Math.sin(elapsedTime * 3.4);
       const scale = 0.11 + pulse * 0.065;
@@ -845,12 +687,25 @@ export function createMarsSurfaceDiorama(marsRadius: number): SurfaceDioramaHand
     dispose() {
       sparkleTex.dispose();
       beaconMat.dispose();
-      terrainGeo.dispose();
-      terrainMat.dispose();
-      map.dispose();
-      bumpMap.dispose();
-      rockGeo.dispose();
-      rockMat.dispose();
+      shadowGeo.dispose();
+      shadowMat.dispose();
+      if (loadedLandscape) {
+        loadedLandscape.traverse((child) => {
+          if (child instanceof THREE.Mesh) {
+            child.geometry.dispose();
+            const mats = Array.isArray(child.material) ? child.material : [child.material];
+            for (const mat of mats) {
+              if (mat instanceof THREE.MeshStandardMaterial) {
+                mat.map?.dispose();
+                mat.normalMap?.dispose();
+                mat.roughnessMap?.dispose();
+                mat.metalnessMap?.dispose();
+              }
+              mat.dispose();
+            }
+          }
+        });
+      }
     },
   };
 }

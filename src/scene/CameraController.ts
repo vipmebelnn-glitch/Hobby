@@ -7,6 +7,7 @@ export interface FocusTarget {
   displayRadius?: number;
   getWorldPosition: (out: THREE.Vector3) => THREE.Vector3;
   getSurfaceNormal?: (out: THREE.Vector3) => THREE.Vector3;
+  getSurfaceForward?: (out: THREE.Vector3) => THREE.Vector3;
 }
 
 interface TransitionState {
@@ -97,7 +98,7 @@ export class CameraController {
     const isNarrowPortrait = this.camera.aspect < 0.85;
     let distance: number;
     if (isSurfaceObject) {
-      distance = Math.max(visualRadius * 4.9, 0.55) * (isNarrowPortrait ? 1.25 : 1.0);
+      distance = 0.125 * (isNarrowPortrait ? 1.25 : 1.0);
     } else if (isArtificial) {
       distance = Math.max(visualRadius * 4.5, 0.52) * (isNarrowPortrait ? 1.25 : 1.0);
     } else if (isComet) {
@@ -112,12 +113,18 @@ export class CameraController {
     let approachDir: THREE.Vector3;
     if (target.getSurfaceNormal) {
       const normal = target.getSurfaceNormal(new THREE.Vector3());
-      const refUp = Math.abs(normal.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
-      const tangent = new THREE.Vector3().crossVectors(refUp, normal).normalize();
+      const forward = target.getSurfaceForward
+        ? target.getSurfaceForward(new THREE.Vector3())
+        : new THREE.Vector3().crossVectors(
+            Math.abs(normal.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0),
+            normal,
+          ).normalize();
+      const side = new THREE.Vector3().crossVectors(normal, forward).normalize();
       approachDir = normal
         .clone()
-        .multiplyScalar(0.68)
-        .addScaledVector(tangent, 0.72)
+        .multiplyScalar(0.48)
+        .addScaledVector(forward, 0.84)
+        .addScaledVector(side, 0.24)
         .normalize();
     } else {
       // Keep an aesthetically pleasing angled approach toward the sunlit/orbital view

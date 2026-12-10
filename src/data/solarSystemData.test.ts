@@ -433,5 +433,11 @@ describe('Solar System Data, Ephemeris & Localization', () => {
       };
       expect(gltf.meshes?.length).toBeGreaterThanOrEqual(1);
     }
+
+    // Also validate close-up Mars canyon landscape GLB mounted under Curiosity
+    const marsLandBuf = readFileSync(path.resolve(currentDir, '../../public/models/mars_landscape.glb'));
+    expect(marsLandBuf.readUInt32LE(0)).toBe(0x46546c67);
+    expect(marsLandBuf.readUInt32LE(4)).toBe(2);
+    expect(marsLandBuf.readUInt32LE(8)).toBe(marsLandBuf.length);
   });
 });
