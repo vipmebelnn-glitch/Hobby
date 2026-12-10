@@ -578,17 +578,31 @@ export function createMarsSurfaceDiorama(_marsRadius: number): SurfaceDioramaHan
   canyonLight.visible = false;
   terrainGroup.add(canyonLight);
 
-  // Instant subtle shadow pad directly beneath Curiosity's 6 wheels
-  const shadowGeo = new THREE.CircleGeometry(0.019, 24);
+  // Soft feathered radial contact shadow directly beneath Curiosity's 6 wheels (zero hard polygon edge)
+  const shCanvas = document.createElement('canvas');
+  shCanvas.width = 128;
+  shCanvas.height = 128;
+  const shCtx = shCanvas.getContext('2d');
+  if (shCtx) {
+    const g = shCtx.createRadialGradient(64, 64, 8, 64, 64, 60);
+    g.addColorStop(0.0, 'rgba(18, 7, 3, 0.55)');
+    g.addColorStop(0.55, 'rgba(18, 7, 3, 0.22)');
+    g.addColorStop(1.0, 'rgba(18, 7, 3, 0.0)');
+    shCtx.fillStyle = g;
+    shCtx.fillRect(0, 0, 128, 128);
+  }
+  const shadowTex = new THREE.CanvasTexture(shCanvas);
+  const shadowGeo = new THREE.PlaneGeometry(0.028, 0.028);
   shadowGeo.rotateX(-Math.PI / 2);
   const shadowMat = new THREE.MeshBasicMaterial({
-    color: 0x1a0a05,
+    map: shadowTex,
     transparent: true,
-    opacity: 0.48,
     depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
   });
   const shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
-  shadowMesh.position.set(0, 0.0005, 0);
+  shadowMesh.position.set(0, 0.0004, 0);
   terrainGroup.add(shadowMesh);
 
   let loadedLandscape: THREE.Object3D | null = null;
@@ -614,27 +628,28 @@ export function createMarsSurfaceDiorama(_marsRadius: number): SurfaceDioramaHan
       const size = box.getSize(new THREE.Vector3());
       const maxXZ = Math.max(size.x, size.z, 0.001);
 
-      // Scale canyon to ~1.55u wide (~78x wider than Curiosity so the rover feels genuinely small inside a vast Martian canyon)
-      const targetWidth = 1.55;
+      // Scale canyon to ~1.05u wide (~53x wider than Curiosity: crisp 2K ground texture + huge towering mountains)
+      const targetWidth = 1.05;
       const scale = targetWidth / maxXZ;
 
       const wrapper = new THREE.Group();
       wrapper.add(root);
       wrapper.scale.setScalar(scale);
 
-      // Align the flat sunlit valley mouth (uX=-0.199, uZ=+0.319 -> X=-1060, Z=+1700) right under Curiosity (0, 0)
-      const valleyOffsetX = center.x + size.x * -0.199;
-      const valleyOffsetZ = center.z + size.z * 0.319;
+      // Align open sunlit mid-valley floor (uX=-0.154, uZ=+0.229 -> X=-820, Z=+1220) right under Curiosity (0, 0)
+      // At azimuth 330 deg (dx=-0.50, dz=+0.87) the ground slopes cleanly down behind the camera while +425..960u cliffs tower ahead!
+      const valleyOffsetX = center.x + size.x * -0.154;
+      const valleyOffsetZ = center.z + size.z * 0.229;
       root.position.set(-valleyOffsetX, -box.min.y, -valleyOffsetZ);
       wrapper.updateMatrixWorld(true);
 
-      // Raycast across Curiosity's 6-wheel footprint and seat the highest wheel-contact point at y = 0 so no wheel sinks into rock
+      // Raycast across Curiosity's 6-wheel footprint and seat the canyon floor cleanly at y = 0 right beneath the wheels
       const probeOffsets: Array<[number, number]> = [
         [0, 0],
-        [-0.008, -0.008],
-        [0.008, -0.008],
-        [-0.008, 0.008],
-        [0.008, 0.008],
+        [-0.007, -0.007],
+        [0.007, -0.007],
+        [-0.007, 0.007],
+        [0.007, 0.007],
       ];
       let highestY = -Infinity;
       const raycaster = new THREE.Raycaster();
@@ -646,7 +661,7 @@ export function createMarsSurfaceDiorama(_marsRadius: number): SurfaceDioramaHan
         }
       }
       if (Number.isFinite(highestY)) {
-        wrapper.position.y -= highestY + 0.0006;
+        wrapper.position.y -= highestY + 0.0003;
       }
 
       wrapper.traverse((child) => {
@@ -687,6 +702,7 @@ export function createMarsSurfaceDiorama(_marsRadius: number): SurfaceDioramaHan
     dispose() {
       sparkleTex.dispose();
       beaconMat.dispose();
+      shadowTex.dispose();
       shadowGeo.dispose();
       shadowMat.dispose();
       if (loadedLandscape) {

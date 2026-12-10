@@ -1199,7 +1199,7 @@ export class VrController {
     const { visualRadius, id: bodyId, isArtificial, isComet, isSurfaceObject } = target.data;
     const radius = target.displayRadius ?? visualRadius;
     const dist = isSurfaceObject
-      ? 0.145
+      ? 0.098
       : isArtificial
         ? Math.max(radius * 5.2, 0.85)
         : isComet
@@ -1218,9 +1218,9 @@ export class VrController {
       const side = new THREE.Vector3().crossVectors(normal, forward).normalize();
       desiredEyeOffset = normal
         .clone()
-        .multiplyScalar(0.46)
-        .addScaledVector(forward, 0.85)
-        .addScaledVector(side, 0.22)
+        .multiplyScalar(0.22)
+        .addScaledVector(forward, 0.84)
+        .addScaledVector(side, -0.48)
         .normalize()
         .multiplyScalar(dist);
     } else if (this.currentFocusPos.lengthSq() > 0.01) {

@@ -240,11 +240,11 @@ export class SolarScene {
       if (body.parentId) {
         const parent = this.planets.get(body.parentId);
         if (parent && body.isSurfaceObject) {
-          // Mount on parent's axialGroup (+Y northern plateau) so the canyon & rover stay rock-steady for camera fly-to
+          // Mount level on parent's positionGroup (+Y northern plateau) so the Martian horizon stays 100% level with OrbitControls & VR
           const mountRadius = parent.data.visualRadius + 0.012;
           instance.positionGroup.position.set(0, mountRadius, 0);
           instance.axialGroup.rotation.set(0, 0, 0);
-          parent.axialGroup.add(instance.orbitInclinationGroup);
+          parent.positionGroup.add(instance.orbitInclinationGroup);
 
           if (body.id === 'curiosity') {
             this.curiosityDiorama = createMarsSurfaceDiorama(parent.data.visualRadius);
@@ -340,7 +340,7 @@ export class SolarScene {
                 const up = new THREE.Vector3(0, 1, 0)
                   .transformDirection(inst.axialGroup.matrixWorld)
                   .normalize();
-                out.addScaledVector(up, 0.008);
+                out.addScaledVector(up, 0.011);
               }
               return out;
             },
@@ -539,7 +539,7 @@ export class SolarScene {
             const up = new THREE.Vector3(0, 1, 0)
               .transformDirection(inst.axialGroup.matrixWorld)
               .normalize();
-            out.addScaledVector(up, 0.008);
+            out.addScaledVector(up, 0.011);
           }
           return out;
         },

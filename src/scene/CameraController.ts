@@ -98,7 +98,7 @@ export class CameraController {
     const isNarrowPortrait = this.camera.aspect < 0.85;
     let distance: number;
     if (isSurfaceObject) {
-      distance = 0.125 * (isNarrowPortrait ? 1.25 : 1.0);
+      distance = 0.088 * (isNarrowPortrait ? 1.25 : 1.0);
     } else if (isArtificial) {
       distance = Math.max(visualRadius * 4.5, 0.52) * (isNarrowPortrait ? 1.25 : 1.0);
     } else if (isComet) {
@@ -120,11 +120,12 @@ export class CameraController {
             normal,
           ).normalize();
       const side = new THREE.Vector3().crossVectors(normal, forward).normalize();
+      // Open 330° valley corridor (dx=-0.48, dz=+0.84, dy=+0.22): ground drops cleanly behind camera while towering cliffs rise ahead
       approachDir = normal
         .clone()
-        .multiplyScalar(0.48)
+        .multiplyScalar(0.22)
         .addScaledVector(forward, 0.84)
-        .addScaledVector(side, 0.24)
+        .addScaledVector(side, -0.48)
         .normalize();
     } else {
       // Keep an aesthetically pleasing angled approach toward the sunlit/orbital view
