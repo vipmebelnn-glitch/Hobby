@@ -672,6 +672,11 @@ export class SolarScene {
       if (earthInst && earthInst.mesh instanceof THREE.Mesh && earthInst.mesh.material instanceof THREE.ShaderMaterial) {
         earthInst.mesh.material.uniforms.uSunPos.value.set(12, 16, 80);
       }
+      for (const inst of this.planets.values()) {
+        if (inst.atmosphereMesh && inst.atmosphereMesh.material instanceof THREE.ShaderMaterial) {
+          inst.atmosphereMesh.material.uniforms.uSunPos.value.set(12, 16, 80);
+        }
+      }
 
       this.scene.updateMatrixWorld();
       for (const inst of this.planets.values()) {
@@ -720,6 +725,11 @@ export class SolarScene {
 
       if (earthInst && earthInst.mesh instanceof THREE.Mesh && earthInst.mesh.material instanceof THREE.ShaderMaterial) {
         earthInst.mesh.material.uniforms.uSunPos.value.set(0, 0, 0);
+      }
+      for (const inst of this.planets.values()) {
+        if (inst.atmosphereMesh && inst.atmosphereMesh.material instanceof THREE.ShaderMaterial) {
+          inst.atmosphereMesh.material.uniforms.uSunPos.value.set(0, 0, 0);
+        }
       }
 
       for (const line of this.orbitLines) {

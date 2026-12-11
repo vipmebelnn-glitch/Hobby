@@ -112,11 +112,13 @@ const EARTH_FRAGMENT_SHADER = /* glsl */ `
 `;
 
 const ATMOSPHERE_VERTEX_SHADER = /* glsl */ `
+  varying vec3 vWorldPos;
   varying vec3 vWorldNormal;
   varying vec3 vViewDir;
 
   void main() {
     vec4 worldPos = modelMatrix * vec4(position, 1.0);
+    vWorldPos = worldPos.xyz;
     vWorldNormal = normalize(mat3(modelMatrix) * normal);
     vViewDir = normalize(cameraPosition - worldPos.xyz);
     gl_Position = projectionMatrix * viewMatrix * worldPos;
@@ -126,13 +128,21 @@ const ATMOSPHERE_VERTEX_SHADER = /* glsl */ `
 const ATMOSPHERE_FRAGMENT_SHADER = /* glsl */ `
   uniform vec3 uColor;
   uniform float uIntensity;
+  uniform float uPower;
+  uniform vec3 uSunPos;
+  varying vec3 vWorldPos;
   varying vec3 vWorldNormal;
   varying vec3 vViewDir;
 
   void main() {
-    float rim = 1.0 - max(dot(normalize(vWorldNormal), normalize(vViewDir)), 0.0);
-    float glow = pow(rim, 3.2) * uIntensity;
-    gl_FragColor = vec4(uColor, clamp(glow, 0.0, 0.75));
+    vec3 N = normalize(vWorldNormal);
+    vec3 V = normalize(vViewDir);
+    vec3 L = normalize(uSunPos - vWorldPos);
+    float rim = 1.0 - max(dot(N, V), 0.0);
+    // Glow cleanly on the sunlit horizon and twilight terminator, fading into darkness on the night side
+    float sunFactor = smoothstep(-0.28, 0.35, dot(N, L));
+    float glow = pow(rim, uPower) * uIntensity * (0.04 + 0.96 * sunFactor);
+    gl_FragColor = vec4(uColor, clamp(glow, 0.0, 0.65));
   }
 `;
 
@@ -200,14 +210,22 @@ function createOrbitLine(
   return { line, material };
 }
 
-function createAtmosphereMesh(radius: number, colorHex: string, intensity = 0.65): THREE.Mesh {
-  const geo = new THREE.SphereGeometry(radius * 1.045, 48, 48);
+function createAtmosphereMesh(
+  radius: number,
+  colorHex: string,
+  shellScale = 1.018,
+  intensity = 0.28,
+  power = 4.2,
+): THREE.Mesh {
+  const geo = new THREE.SphereGeometry(radius * shellScale, 56, 56);
   const mat = new THREE.ShaderMaterial({
     vertexShader: ATMOSPHERE_VERTEX_SHADER,
     fragmentShader: ATMOSPHERE_FRAGMENT_SHADER,
     uniforms: {
       uColor: { value: new THREE.Color(colorHex) },
       uIntensity: { value: intensity },
+      uPower: { value: power },
+      uSunPos: { value: new THREE.Vector3(0, 0, 0) },
     },
     transparent: true,
     depthWrite: false,
@@ -380,7 +398,7 @@ export function createPlanetInstance(
         accentColor: '#dbeafe',
       },
     );
-    const cloudsGeo = new THREE.SphereGeometry(data.visualRadius * 1.016, 48, 48);
+    const cloudsGeo = new THREE.SphereGeometry(data.visualRadius * 1.005, 56, 56);
     const cloudsMat = new THREE.MeshStandardMaterial({
       map: cloudsTex,
       alphaMap: cloudsTex,
@@ -403,7 +421,7 @@ export function createPlanetInstance(
         accentColor: '#f5dfb8',
       },
     );
-    const atmoGeo = new THREE.SphereGeometry(data.visualRadius * 1.018, 48, 48);
+    const atmoGeo = new THREE.SphereGeometry(data.visualRadius * 1.01, 48, 48);
     const atmoMat = new THREE.MeshStandardMaterial({
       map: atmoTex,
       transparent: true,
@@ -415,14 +433,17 @@ export function createPlanetInstance(
     axialGroup.add(cloudsMesh);
   }
 
-  // Fresnel atmosphere halo
+  // Fresnel atmosphere halo (only worlds with a true visible atmospheric envelope)
   let atmosphereMesh: THREE.Mesh | undefined;
   if (data.atmosphereColor) {
-    atmosphereMesh = createAtmosphereMesh(
-      data.visualRadius,
-      data.atmosphereColor,
-      data.id === 'earth' ? 0.72 : 0.5,
-    );
+    if (data.id === 'earth') {
+      // Razor-thin realistic horizon glow (~4x thinner than legacy 1.045 shell)
+      atmosphereMesh = createAtmosphereMesh(data.visualRadius, data.atmosphereColor, 1.011, 0.44, 4.8);
+    } else if (data.id === 'venus') {
+      atmosphereMesh = createAtmosphereMesh(data.visualRadius, data.atmosphereColor, 1.018, 0.24, 4.0);
+    } else {
+      atmosphereMesh = createAtmosphereMesh(data.visualRadius, data.atmosphereColor, 1.018, 0.26, 4.0);
+    }
     axialGroup.add(atmosphereMesh);
   }
 

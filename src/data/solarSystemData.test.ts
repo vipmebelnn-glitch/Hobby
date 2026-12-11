@@ -18,6 +18,7 @@ import {
   getChildrenOfBody,
   getScaledAsteroidBeltBounds,
   getScaledOrbitRadius,
+  MILKY_WAY_TEXTURES,
   REAL_ORBIT_AU,
   SOLAR_SYSTEM_BODIES,
 } from './solarSystemData';
@@ -126,8 +127,8 @@ describe('Solar System Data, Ephemeris & Localization', () => {
   it('references existing valid 2K and HD JPEG/PNG textures on disk for non-procedural bodies', () => {
     const publicDir = path.resolve(currentDir, '../../public');
     const pathsToCheck = new Set<string>([
-      'textures/2k_stars_milky_way.jpg',
-      'textures/hd/4k_stars_milky_way.jpg',
+      MILKY_WAY_TEXTURES['2k'],
+      MILKY_WAY_TEXTURES['4k'],
     ]);
 
     for (const body of SOLAR_SYSTEM_BODIES) {
@@ -504,14 +505,20 @@ describe('Solar System Data, Ephemeris & Localization', () => {
       }
       return { width: 0, height: 0 };
     };
-    expect(parseJpegDims('../../public/textures/hd/4k_stars_milky_way.jpg')).toEqual({
+    expect(parseJpegDims(`../../public/${MILKY_WAY_TEXTURES['4k']}`)).toEqual({
       width: 4096,
       height: 2048,
     });
-    expect(parseJpegDims('../../public/textures/2k_stars_milky_way.jpg')).toEqual({
+    expect(parseJpegDims(`../../public/${MILKY_WAY_TEXTURES['2k']}`)).toEqual({
       width: 2048,
       height: 1024,
     });
+
+    // Only solid worlds with a true visible atmospheric envelope should have atmosphereColor halos
+    const atmosphereBodyIds = SOLAR_SYSTEM_BODIES.filter((b) => Boolean(b.atmosphereColor)).map(
+      (b) => b.id,
+    );
+    expect(atmosphereBodyIds).toEqual(['venus', 'earth', 'titan']);
 
     const htmlRu = readFileSync(path.resolve(currentDir, '../../index.html'), 'utf8');
     expect(htmlRu).toContain('property="og:image"');

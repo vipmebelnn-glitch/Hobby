@@ -85,7 +85,7 @@ export function createSkyboxAndStars(
     fragmentShader: SKY_FRAGMENT_SHADER,
     uniforms: {
       uMap: { value: milkyWayTex },
-      uExposure: { value: 0.76 },
+      uExposure: { value: 0.56 },
     },
     side: THREE.BackSide,
     depthWrite: false,

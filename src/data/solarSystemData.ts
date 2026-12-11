@@ -50,8 +50,8 @@ export type SpacecraftKind =
 export type TextureQuality = '4k' | '2k';
 
 export const MILKY_WAY_TEXTURES: Record<TextureQuality, string> = {
-  '2k': 'textures/2k_stars_milky_way.jpg',
-  '4k': 'textures/hd/4k_stars_milky_way.jpg',
+  '2k': 'textures/2k_milky_way_amber.jpg',
+  '4k': 'textures/hd/4k_milky_way_amber.jpg',
 };
 
 export function resolveTexturePath(
@@ -583,7 +583,6 @@ export const SOLAR_SYSTEM_BODIES: CelestialBodyData[] = [
     fallbackColor: '#c26148',
     texture: 'textures/2k_mars.jpg',
     hdTexture: 'textures/hd/4k_mars.jpg',
-    atmosphereColor: '#d97b54',
   },
   {
     id: 'curiosity',
@@ -1051,7 +1050,6 @@ export const SOLAR_SYSTEM_BODIES: CelestialBodyData[] = [
     accentColor: '#4c7dff',
     fallbackColor: '#3661d9',
     texture: 'textures/2k_neptune.jpg',
-    atmosphereColor: '#4c7dff',
   },
   {
     id: 'pluto',
