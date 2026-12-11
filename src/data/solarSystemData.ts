@@ -50,8 +50,8 @@ export type SpacecraftKind =
 export type TextureQuality = '4k' | '2k';
 
 export const MILKY_WAY_TEXTURES: Record<TextureQuality, string> = {
-  '2k': 'textures/2k_milky_way_amber.jpg',
-  '4k': 'textures/hd/4k_milky_way_amber.jpg',
+  '2k': 'textures/2k_milky_way_hd.jpg',
+  '4k': 'textures/hd/4k_milky_way_hd.jpg',
 };
 
 export function resolveTexturePath(
