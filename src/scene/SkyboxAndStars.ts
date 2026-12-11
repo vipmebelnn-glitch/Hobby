@@ -59,14 +59,8 @@ const SKY_FRAGMENT_SHADER = /* glsl */ `
   varying vec2 vUv;
 
   void main() {
-    vec3 lin = texture2D(uMap, vUv).rgb;
-    // Gently remove sensor dark-floor so intergalactic space stays velvety black
-    lin = max(lin - vec3(0.0014), vec3(0.0));
-    // Subtle midtone lift so warm golden dust clouds & dark rifts pop like a planetarium dome
-    vec3 graded = pow(lin, vec3(0.91)) * uExposure;
-    // Warm amber-gold Galactic balance without crushing cool blue nebulae / Magellanic Clouds
-    graded *= vec3(1.12, 1.03, 0.94);
-    gl_FragColor = vec4(graded, 1.0);
+    vec3 lin = texture2D(uMap, vUv).rgb * uExposure;
+    gl_FragColor = vec4(lin, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
@@ -79,7 +73,7 @@ export function createSkyboxAndStars(
 ): SkyboxHandle {
   const group = new THREE.Group();
 
-  // 1. Milky Way background sphere (ESO 360° panorama, tilted 60.2° relative to the ecliptic)
+  // 1. Milky Way background sphere (ESO 360° panorama, star-denoised & amber-graded, tilted 60.2°)
   const skyGeo = new THREE.SphereGeometry(900, 64, 48);
   const milkyWayTex = loader.load(MILKY_WAY_TEXTURES[quality], {
     srgb: true,
@@ -91,7 +85,7 @@ export function createSkyboxAndStars(
     fragmentShader: SKY_FRAGMENT_SHADER,
     uniforms: {
       uMap: { value: milkyWayTex },
-      uExposure: { value: 1.85 },
+      uExposure: { value: 0.76 },
     },
     side: THREE.BackSide,
     depthWrite: false,
