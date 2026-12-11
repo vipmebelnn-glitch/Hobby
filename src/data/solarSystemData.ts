@@ -147,16 +147,37 @@ export const REAL_ORBIT_AU: Partial<Record<CelestialBodyId, number>> = {
 // 35 scene units per 1 AU keeps Mercury (13.55) > compact (13.0) while preserving exact real AU ratios at 100%
 export const SCENE_UNITS_PER_AU = 35.0;
 
+// Expanded satellite orbit radii at 100% real-orbit scale (widened proportionally within each planet's Hill clearance)
+export const REAL_SATELLITE_ORBIT_RADIUS: Partial<Record<CelestialBodyId, number>> = {
+  gps: 3.45,
+  moon: 6.35,
+  jwst: 7.5,
+  phobos: 2.15,
+  deimos: 4.2,
+  io: 7.4,
+  europa: 10.6,
+  ganymede: 15.4,
+  callisto: 24.2,
+  titan: 22.0,
+};
+
 export function getScaledOrbitRadius(body: CelestialBodyData, scale0to1: number): number {
-  if (body.parentId || body.orbitRadius <= 0 || body.isComet) {
+  if (body.isSurfaceObject || body.orbitRadius <= 0 || body.isComet) {
     return body.orbitRadius;
+  }
+  const t = Math.min(1, Math.max(0, scale0to1));
+  const eased = Math.pow(t, 1.45);
+  if (body.parentId) {
+    const realSatRadius = REAL_SATELLITE_ORBIT_RADIUS[body.id];
+    if (realSatRadius === undefined) {
+      return body.orbitRadius;
+    }
+    return body.orbitRadius + (realSatRadius - body.orbitRadius) * eased;
   }
   const realAu = REAL_ORBIT_AU[body.id];
   if (realAu === undefined) {
     return body.orbitRadius;
   }
-  const t = Math.min(1, Math.max(0, scale0to1));
-  const eased = Math.pow(t, 1.45);
   const realRadius = realAu * SCENE_UNITS_PER_AU;
   return body.orbitRadius + (realRadius - body.orbitRadius) * eased;
 }

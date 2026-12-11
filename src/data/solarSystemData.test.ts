@@ -372,11 +372,14 @@ describe('Solar System Data, Ephemeris & Localization', () => {
     expect(visitedVoiced).toEqual(['sun', 'mercury']);
   });
 
-  it('scales heliocentric orbits monotonically from compact minimum to exact real AU proportions without overlap', () => {
+  it('scales heliocentric and satellite orbits monotonically from compact minimum to real proportions without overlap', () => {
     const heliocentric = SOLAR_SYSTEM_BODIES.filter((b) => !b.parentId && !b.isComet && b.orbitRadius > 0);
-    const getOuterExtent = (body: (typeof SOLAR_SYSTEM_BODIES)[number]): number => {
-      const children = getChildrenOfBody(body.id);
-      const maxChild = children.reduce((acc, c) => Math.max(acc, c.orbitRadius + c.visualRadius), 0);
+    const getOuterExtent = (body: (typeof SOLAR_SYSTEM_BODIES)[number], scale: number): number => {
+      const children = getChildrenOfBody(body.id).filter((c) => !c.isSurfaceObject);
+      const maxChild = children.reduce(
+        (acc, c) => Math.max(acc, getScaledOrbitRadius(c, scale) + c.visualRadius),
+        0,
+      );
       return Math.max(body.visualRadius, body.ring?.outerRadius ?? 0, maxChild);
     };
 
@@ -388,16 +391,41 @@ describe('Solar System Data, Ephemeris & Localization', () => {
         if (i > 0) {
           const prev = heliocentric[i - 1];
           const rPrev = getScaledOrbitRadius(prev, scale);
-          expect(rPrev + getOuterExtent(prev)).toBeLessThan(r - getOuterExtent(curr));
+          expect(rPrev + getOuterExtent(prev, scale)).toBeLessThan(r - getOuterExtent(curr, scale));
+        }
+      }
+
+      // Verify satellite orbits clear parent/rings and each other at every scale
+      for (const parentId of ['earth', 'mars', 'jupiter', 'saturn'] as const) {
+        const parent = SOLAR_SYSTEM_BODIES.find((b) => b.id === parentId)!;
+        const children = getChildrenOfBody(parentId)
+          .filter((c) => !c.isSurfaceObject)
+          .sort((a, b) => getScaledOrbitRadius(a, scale) - getScaledOrbitRadius(b, scale));
+        const barrier = parent.ring ? parent.ring.outerRadius : parent.visualRadius;
+        expect(getScaledOrbitRadius(children[0], scale) - children[0].visualRadius).toBeGreaterThan(barrier);
+        for (let i = 1; i < children.length; i++) {
+          const prev = children[i - 1];
+          const curr = children[i];
+          expect(getScaledOrbitRadius(prev, scale) + prev.visualRadius).toBeLessThan(
+            getScaledOrbitRadius(curr, scale) - curr.visualRadius,
+          );
         }
       }
 
       const mars = SOLAR_SYSTEM_BODIES.find((b) => b.id === 'mars')!;
       const jupiter = SOLAR_SYSTEM_BODIES.find((b) => b.id === 'jupiter')!;
       const belt = getScaledAsteroidBeltBounds(scale);
-      expect(getScaledOrbitRadius(mars, scale) + getOuterExtent(mars)).toBeLessThan(belt.inner);
-      expect(belt.outer).toBeLessThan(getScaledOrbitRadius(jupiter, scale) - getOuterExtent(jupiter));
+      expect(getScaledOrbitRadius(mars, scale) + getOuterExtent(mars, scale)).toBeLessThan(belt.inner);
+      expect(belt.outer).toBeLessThan(getScaledOrbitRadius(jupiter, scale) - getOuterExtent(jupiter, scale));
     }
+
+    // Verify Moon and major moons visibly expand with the orbit scale slider
+    const moon = SOLAR_SYSTEM_BODIES.find((b) => b.id === 'moon')!;
+    expect(getScaledOrbitRadius(moon, 1)).toBeGreaterThan(moon.orbitRadius * 1.7);
+    const titan = SOLAR_SYSTEM_BODIES.find((b) => b.id === 'titan')!;
+    expect(getScaledOrbitRadius(titan, 1)).toBeGreaterThan(titan.orbitRadius * 2.0);
+    const callisto = SOLAR_SYSTEM_BODIES.find((b) => b.id === 'callisto')!;
+    expect(getScaledOrbitRadius(callisto, 1)).toBeGreaterThan(callisto.orbitRadius * 2.4);
 
     // Verify exact real astronomical AU ratios at 100% (scale = 1)
     const earthReal = getScaledOrbitRadius(SOLAR_SYSTEM_BODIES.find((b) => b.id === 'earth')!, 1);

@@ -608,11 +608,25 @@ export class SolarScene {
     if (this.comparisonMode) return;
 
     for (const inst of this.planets.values()) {
-      if (inst.data.parentId || inst.data.orbitRadius <= 0) continue;
+      if (inst.data.isSurfaceObject || inst.data.orbitRadius <= 0) continue;
       const radius = getScaledOrbitRadius(inst.data, next);
       inst.positionGroup.position.set(radius, 0, 0);
       if (inst.orbitLine) {
         inst.orbitLine.scale.setScalar(radius / inst.data.orbitRadius);
+      }
+    }
+
+    if (this.activeEclipse) {
+      const moonInst = this.planets.get('moon');
+      if (moonInst) {
+        const ratio = getScaledOrbitRadius(moonInst.data, next) / moonInst.data.orbitRadius;
+        if (this.activeEclipse === 'solar') {
+          this.eclipseCone.position.set(-2.55 * ratio, 0, 0);
+          this.eclipseCone.scale.set(ratio, 0.56, 1);
+        } else {
+          this.eclipseCone.position.set(1.9 * ratio, 0, 0);
+          this.eclipseCone.scale.set(1.15 * ratio, 1.05, 1.15);
+        }
       }
     }
 
@@ -770,12 +784,14 @@ export class SolarScene {
     this.activeEclipse = kind;
     moonInst.orbitInclinationGroup.rotation.z = 0;
 
+    const moonRatio = getScaledOrbitRadius(moonInst.data, this.orbitScale) / moonInst.data.orbitRadius;
+
     if (kind === 'solar') {
       moonInst.orbitAngle = Math.PI;
       moonInst.orbitPivot.rotation.y = Math.PI;
       this.eclipseGroup.visible = true;
-      this.eclipseCone.position.set(-2.55, 0, 0);
-      this.eclipseCone.scale.set(1, 0.56, 1);
+      this.eclipseCone.position.set(-2.55 * moonRatio, 0, 0);
+      this.eclipseCone.scale.set(moonRatio, 0.56, 1);
       if (moonInst.mesh instanceof THREE.Mesh && moonInst.mesh.material instanceof THREE.MeshStandardMaterial) {
         moonInst.mesh.material.emissive.setHex(0x000000);
         moonInst.mesh.material.emissiveIntensity = 0;
@@ -786,8 +802,8 @@ export class SolarScene {
       moonInst.orbitAngle = 0;
       moonInst.orbitPivot.rotation.y = 0;
       this.eclipseGroup.visible = true;
-      this.eclipseCone.position.set(1.9, 0, 0);
-      this.eclipseCone.scale.set(1.15, 1.05, 1.15);
+      this.eclipseCone.position.set(1.9 * moonRatio, 0, 0);
+      this.eclipseCone.scale.set(1.15 * moonRatio, 1.05, 1.15);
       if (moonInst.mesh instanceof THREE.Mesh && moonInst.mesh.material instanceof THREE.MeshStandardMaterial) {
         moonInst.mesh.material.emissive.setHex(0x9e2812);
         moonInst.mesh.material.emissiveIntensity = 0.78;
