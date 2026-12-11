@@ -1,4 +1,4 @@
-const CACHE_NAME = 'solar-system-3d-v7';
+const CACHE_NAME = 'solar-system-3d-v8';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

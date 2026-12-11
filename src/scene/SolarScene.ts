@@ -29,7 +29,7 @@ import { createSunSystem, type SunHandle } from './SunSystem';
 import { TextureLoaderSafe } from './TextureLoaderSafe';
 import { VrController, type VrBodyTarget } from './VrController';
 
-const BASE_SIM_TIME_SCALE = 0.25;
+const BASE_SIM_TIME_SCALE = 0.0625;
 const TWO_PI = Math.PI * 2;
 
 const COMPARISON_ORDER: CelestialBodyId[] = [
