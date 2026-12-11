@@ -38,6 +38,40 @@ const STAR_FRAGMENT_SHADER = /* glsl */ `
   }
 `;
 
+/**
+ * Skybox Milky Way panorama: ESO/S. Brunier (eso0932a, CC BY 4.0) — 360° real sky mosaic.
+ * Rendered with a dedicated linear-space sky shader so the Galactic Center, dark dust rifts,
+ * and Magellanic Clouds shine vividly without washing out deep-space black or constellations.
+ */
+const SKY_VERTEX_SHADER = /* glsl */ `
+  varying vec2 vUv;
+
+  void main() {
+    // Un-mirror equirectangular U when viewing the sphere from inside (BackSide)
+    vUv = vec2(1.0 - uv.x, uv.y);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const SKY_FRAGMENT_SHADER = /* glsl */ `
+  uniform sampler2D uMap;
+  uniform float uExposure;
+  varying vec2 vUv;
+
+  void main() {
+    vec3 lin = texture2D(uMap, vUv).rgb;
+    // Gently remove sensor dark-floor so intergalactic space stays velvety black
+    lin = max(lin - vec3(0.0014), vec3(0.0));
+    // Subtle midtone lift so warm golden dust clouds & dark rifts pop like a planetarium dome
+    vec3 graded = pow(lin, vec3(0.91)) * uExposure;
+    // Warm amber-gold Galactic balance without crushing cool blue nebulae / Magellanic Clouds
+    graded *= vec3(1.12, 1.03, 0.94);
+    gl_FragColor = vec4(graded, 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }
+`;
+
 export function createSkyboxAndStars(
   loader: TextureLoaderSafe,
   isMobile: boolean,
@@ -45,22 +79,32 @@ export function createSkyboxAndStars(
 ): SkyboxHandle {
   const group = new THREE.Group();
 
-  // 1. Milky Way background sphere (tilted ~60.2 deg relative to the ecliptic)
+  // 1. Milky Way background sphere (ESO 360° panorama, tilted 60.2° relative to the ecliptic)
   const skyGeo = new THREE.SphereGeometry(900, 64, 48);
   const milkyWayTex = loader.load(MILKY_WAY_TEXTURES[quality], {
     srgb: true,
     fallbackColor: '#050814',
     accentColor: '#121b38',
   });
-  const skyMat = new THREE.MeshBasicMaterial({
-    map: milkyWayTex,
+  const skyMat = new THREE.ShaderMaterial({
+    vertexShader: SKY_VERTEX_SHADER,
+    fragmentShader: SKY_FRAGMENT_SHADER,
+    uniforms: {
+      uMap: { value: milkyWayTex },
+      uExposure: { value: 1.85 },
+    },
     side: THREE.BackSide,
     depthWrite: false,
-    color: new THREE.Color('#c2d0ee'),
+    toneMapped: true,
   });
   const skyMesh = new THREE.Mesh(skyGeo, skyMat);
-  skyMesh.rotation.z = THREE.MathUtils.degToRad(60.2);
-  skyMesh.rotation.x = THREE.MathUtils.degToRad(22);
+  // Orient Galactic Center (u=0.5) toward -Z behind the Solar System and tilt 60.2° diagonally
+  skyMesh.rotation.order = 'ZXY';
+  skyMesh.rotation.set(
+    THREE.MathUtils.degToRad(-12),
+    Math.PI * 0.5,
+    THREE.MathUtils.degToRad(60.2),
+  );
   skyMesh.renderOrder = -1000;
   skyMesh.frustumCulled = false;
   group.add(skyMesh);
@@ -129,15 +173,13 @@ export function createSkyboxAndStars(
     group,
     update(elapsedTime: number) {
       starsMat.uniforms.uTime.value = elapsedTime;
-      group.rotation.y = elapsedTime * 0.0012;
     },
     setQuality(nextQuality: TextureQuality) {
-      skyMat.map = loader.load(MILKY_WAY_TEXTURES[nextQuality], {
+      skyMat.uniforms.uMap.value = loader.load(MILKY_WAY_TEXTURES[nextQuality], {
         srgb: true,
         fallbackColor: '#050814',
         accentColor: '#121b38',
       });
-      skyMat.needsUpdate = true;
     },
     dispose() {
       skyGeo.dispose();

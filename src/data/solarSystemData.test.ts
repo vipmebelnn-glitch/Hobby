@@ -481,6 +481,38 @@ describe('Solar System Data, Ephemeris & Localization', () => {
     expect(enCover.width).toBe(1200);
     expect(enCover.height).toBe(630);
 
+    // Validate 360° equirectangular Milky Way skybox textures (ESO eso0932a, 4K & 2K)
+    const parseJpegDims = (relPath: string): { width: number; height: number } => {
+      const buf = readFileSync(path.resolve(currentDir, relPath));
+      expect(buf[0]).toBe(0xff);
+      expect(buf[1]).toBe(0xd8);
+      let off = 2;
+      while (off + 4 < buf.length) {
+        if (buf[off] !== 0xff) {
+          off += 1;
+          continue;
+        }
+        const m = buf[off + 1];
+        if (m === 0xc0 || m === 0xc1 || m === 0xc2) {
+          return { height: buf.readUInt16BE(off + 5), width: buf.readUInt16BE(off + 7) };
+        }
+        if (m === 0xd8 || m === 0xd9 || (m >= 0xd0 && m <= 0xd7)) {
+          off += 2;
+          continue;
+        }
+        off += 2 + buf.readUInt16BE(off + 2);
+      }
+      return { width: 0, height: 0 };
+    };
+    expect(parseJpegDims('../../public/textures/hd/4k_stars_milky_way.jpg')).toEqual({
+      width: 4096,
+      height: 2048,
+    });
+    expect(parseJpegDims('../../public/textures/2k_stars_milky_way.jpg')).toEqual({
+      width: 2048,
+      height: 1024,
+    });
+
     const htmlRu = readFileSync(path.resolve(currentDir, '../../index.html'), 'utf8');
     expect(htmlRu).toContain('property="og:image"');
     expect(htmlRu).toContain('content="https://vipmebelnn-glitch.github.io/Solar-System-3D/og-cover.jpg"');
